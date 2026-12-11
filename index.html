@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f5">
+  <title>BriefReady</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="frame top-inner">
+      <a class="brand" href="#request" aria-label="BriefReady home">
+        <span class="brand-mark" aria-hidden="true">✓</span>
+        <span class="brand-copy"><span>BriefReady</span><small>Project assistant</small></span>
+      </a>
+      <details class="how-to">
+        <summary>How it works</summary>
+        <div class="help-popover">
+          <ol>
+            <li>Paste the message your client sent you.</li>
+            <li>Check what they want and copy any questions you need to ask.</li>
+            <li>Add their replies, then copy the project brief to share.</li>
+          </ol>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <main class="frame main">
+    <section id="request" aria-labelledby="request-title">
+      <div class="page-intro request-intro">
+        <h1 id="request-title" tabindex="-1">Let's understand your client's project.</h1>
+        <p>Paste the message you received from your client. We'll turn it into a clear project plan.</p>
+      </div>
+      <div class="card intake">
+        <form id="request-form">
+          <label for="message">Client message</label>
+          <textarea id="message" rows="6" required maxlength="12000" aria-describedby="request-note request-error" placeholder="Paste the message your client sent you…"></textarea>
+          <p id="request-error" class="error" role="alert" hidden></p>
+          <button class="button primary analyse-button" id="analyze" type="submit">Analyse request</button>
+          <p class="help" id="request-note"></p>
+          <p class="help" id="analysis-status" role="status"></p>
+        </form>
+        <div class="example-links">
+          <button class="text-button" id="load-hospital" type="button">Use hospital example</button>
+          <button class="text-button" id="load-sample" type="button">Try the clinic example</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="review" hidden aria-labelledby="review-title">
+      <div class="results-header">
+        <div>
+          <h1 id="review-title" tabindex="-1">Your project analysis</h1>
+          <p class="completion"><span aria-hidden="true">✓</span> Analysis complete</p>
+        </div>
+        <a class="button secondary" href="#request">Edit client message</a>
+      </div>
+      <div class="card project-summary">
+        <span class="section-icon build summary-icon" aria-hidden="true">✓</span>
+        <div>
+          <p class="project-type-label">Project type</p>
+          <h2 id="project-title"></h2>
+          <p id="project-meta" class="project-meta"></p>
+          <p id="project-summary" class="project-description"></p>
+        </div>
+      </div>
+
+      <div class="result-grid">
+        <section class="card result-card build-card" aria-labelledby="build-title">
+          <div class="card-heading">
+            <h3 id="build-title"><span class="section-icon build" aria-hidden="true">✓</span>1. What you have to build</h3>
+            <span class="badge build-badge">Client requested</span>
+          </div>
+          <p class="help section-help">These are the things your client clearly asked for.</p>
+          <ul id="build-list" class="plain-list"></ul>
+          <div id="exclusions" class="exclusions" hidden>
+            <h4>Leave out</h4>
+            <ul id="exclusion-list" class="plain-list"></ul>
+          </div>
+        </section>
+
+        <section class="card result-card ask-card" aria-labelledby="questions-title">
+          <div class="card-heading">
+            <h3 id="questions-title"><span class="section-icon ask" aria-hidden="true">?</span>2. What you need to ask the client</h3>
+            <span class="badge ask-badge">Doubts / unclear</span>
+          </div>
+          <p class="help section-help">These things need answers before you start development.</p>
+          <ul id="question-list" class="plain-list detail-list"></ul>
+          <p class="help" id="replies-complete" role="status" hidden>All follow-up questions are answered.</p>
+          <details id="replies" class="reply-details" hidden>
+            <summary>Add client replies</summary>
+            <div id="questions"></div>
+          </details>
+        </section>
+
+        <section class="card result-card suggest-card" aria-labelledby="suggest-title">
+          <div class="card-heading">
+            <h3 id="suggest-title"><span class="section-icon suggest" aria-hidden="true">+</span>3. What else you can suggest</h3>
+            <span class="badge suggest-badge">Our suggestions</span>
+          </div>
+          <p class="help section-help" id="suggestion-help">These are optional ideas. The client has not requested them yet.</p>
+          <div id="suggestions" class="suggestions"></div>
+        </section>
+
+        <section class="card result-card tech-card" aria-labelledby="tech-title">
+          <h3 id="tech-title"><span class="section-icon tech" aria-hidden="true">◇</span>4. Important project decisions</h3>
+          <p class="help section-help">Technical details that depend on the selected features.</p>
+          <ul id="technical-decisions" class="plain-list detail-list"></ul>
+        </section>
+      </div>
+
+      <div class="card next-actions">
+        <div class="action-row">
+          <button class="button secondary" id="copy-questions" type="button">Copy questions for client</button>
+          <a class="button primary" href="#preview">Open project brief</a>
+        </div>
+        <p class="help" id="question-hint">Paste the copied questions into the chat or email you use with your client.</p>
+        <p class="help" id="question-status" role="status"></p>
+        <textarea id="client-message" rows="5" aria-label="Questions to send your client" readonly hidden></textarea>
+      </div>
+
+      <details class="card evidence" id="evidence">
+        <summary>See the client’s original wording</summary>
+        <p class="help" id="evidence-notice" role="status" hidden></p>
+        <div class="evidence-grid">
+          <blockquote id="source-message" tabindex="0" aria-label="Original client message"></blockquote>
+          <div id="findings" class="findings"></div>
+        </div>
+        <p class="sr-only" id="source-feedback" aria-live="polite"></p>
+      </details>
+    </section>
+
+    <section id="preview" hidden aria-labelledby="preview-title">
+      <div class="page-intro preview-heading">
+        <div>
+          <h1 id="preview-title" tabindex="-1">Project brief</h1>
+          <p>Check the wording, then copy it into the message you’ll send your client.</p>
+        </div>
+        <a class="button secondary" href="#review">Back to results</a>
+      </div>
+      <div class="card preview-card">
+        <div class="field-title">
+          <label for="draft">Brief text</label>
+          <span class="help" id="draft-state" aria-live="polite"></span>
+        </div>
+        <p class="help" id="draft-help">You can edit this text. Changing the project details updates the draft, and you can restore your previous edits.</p>
+        <textarea id="draft" rows="18" spellcheck="false" aria-describedby="draft-help"></textarea>
+        <div class="preview-tools">
+          <button class="text-button" id="reset-draft" type="button" hidden>Use generated brief</button>
+          <button class="text-button" id="restore-draft" type="button" hidden>Restore my edits</button>
+          <p class="help" id="export-status" role="status"></p>
+          <button class="button secondary" id="download" type="button">Download brief (.md)</button>
+          <button class="button primary" id="copy" type="button">Copy brief</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
