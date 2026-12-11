@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f7f5">
+  <meta name="theme-color" content="#f3f6fa">
   <title>BriefReady</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -29,109 +29,127 @@
   </header>
 
   <main class="frame main">
-    <section id="request" aria-labelledby="request-title">
-      <div class="page-intro request-intro">
-        <h1 id="request-title" tabindex="-1">Let's understand your client's project.</h1>
-        <p>Paste the message you received from your client. We'll turn it into a clear project plan.</p>
-      </div>
-      <div class="card intake">
-        <form id="request-form">
-          <label for="message">Client message</label>
-          <textarea id="message" rows="6" required maxlength="12000" aria-describedby="request-note request-error" placeholder="Paste the message your client sent you…"></textarea>
-          <p id="request-error" class="error" role="alert" hidden></p>
-          <button class="button primary analyse-button" id="analyze" type="submit">Analyse request</button>
-          <p class="help" id="request-note"></p>
-          <p class="help" id="analysis-status" role="status"></p>
-        </form>
-        <div class="example-links">
-          <button class="text-button" id="load-hospital" type="button">Use hospital example</button>
-          <button class="text-button" id="load-sample" type="button">Try the clinic example</button>
+    <div id="workspace" class="review-workspace">
+      <section id="request" class="card workspace-panel request-panel" aria-labelledby="request-title">
+        <div class="panel-heading">
+          <h1 id="request-title" tabindex="-1">Client request</h1>
+          <p>Paste the message your client sent you.</p>
         </div>
-      </div>
-    </section>
+        <div class="panel-body">
+          <form id="request-form">
+            <label for="message" class="sr-only">Client message</label>
+            <textarea id="message" rows="6" required maxlength="12000" aria-describedby="request-note request-error" placeholder="Paste the message your client sent you…"></textarea>
+            <p id="request-error" class="error" role="alert" hidden></p>
+            <button class="button primary analyse-button" id="analyze" type="submit">Analyse request</button>
+            <p class="help" id="request-note"></p>
+            <p class="help" id="analysis-status" role="status"></p>
+          </form>
+          <div class="example-links">
+            <button class="text-button" id="load-sample" type="button">Try the clinic example</button>
+            <button class="text-button" id="load-hospital" type="button">Use hospital example</button>
+          </div>
 
-    <section id="review" hidden aria-labelledby="review-title">
-      <div class="results-header">
-        <div>
-          <h1 id="review-title" tabindex="-1">Your project analysis</h1>
-          <p class="completion"><span aria-hidden="true">✓</span> Analysis complete</p>
+          <section class="highlight-section" id="highlight-section" hidden aria-labelledby="source-title">
+            <h2 id="source-title">Highlighted request</h2>
+            <div class="highlight-key" aria-label="Highlight key">
+              <span class="tag confirmed">Confirmed</span>
+              <span class="tag unclear">Unclear</span>
+              <span class="tag excluded">Leave out</span>
+            </div>
+            <blockquote id="source-message" tabindex="0" aria-label="Highlighted original client message"></blockquote>
+            <p class="help" id="source-feedback" aria-live="polite"></p>
+          </section>
         </div>
-        <a class="button secondary" href="#request">Edit client message</a>
-      </div>
-      <div class="card project-summary">
-        <span class="section-icon build summary-icon" aria-hidden="true">✓</span>
-        <div>
-          <p class="project-type-label">Project type</p>
-          <h2 id="project-title"></h2>
-          <p id="project-meta" class="project-meta"></p>
-          <p id="project-summary" class="project-description"></p>
+      </section>
+
+      <section id="review" class="card workspace-panel analysis-panel" aria-labelledby="analysis-title">
+        <div class="panel-heading"><h2 id="analysis-title">Requirement analysis</h2></div>
+        <div id="analysis-empty" class="panel-body empty-analysis">
+          <h3>Your project plan will appear here</h3>
+          <p>Analyse a message to see what to build, what’s unclear, and what you can recommend.</p>
         </div>
-      </div>
+        <div id="analysis-result" class="panel-body" hidden>
+          <div class="domain-strip">
+            <div class="domain-field">
+              <label for="domain-select">Request domain</label>
+              <select id="domain-select">
+                <option value="">Detect automatically</option>
+                <option>Healthcare</option>
+                <option>E-commerce</option>
+                <option>Education</option>
+                <option>General</option>
+              </select>
+            </div>
+            <span id="project-meta" class="domain-type"></span>
+          </div>
+          <div class="project-heading">
+            <h3 id="review-title" tabindex="-1"></h3>
+            <p id="project-summary" class="help"></p>
+          </div>
 
-      <div class="result-grid">
-        <section class="card result-card build-card" aria-labelledby="build-title">
-          <div class="card-heading">
-            <h3 id="build-title"><span class="section-icon build" aria-hidden="true">✓</span>1. What you have to build</h3>
-            <span class="badge build-badge">Client requested</span>
-          </div>
-          <p class="help section-help">These are the things your client clearly asked for.</p>
-          <ul id="build-list" class="plain-list"></ul>
-          <div id="exclusions" class="exclusions" hidden>
-            <h4>Leave out</h4>
-            <ul id="exclusion-list" class="plain-list"></ul>
-          </div>
-        </section>
+          <section class="result-section" aria-labelledby="build-title">
+            <h3 id="build-title">What you have to make</h3>
+            <ul id="build-list" class="finding-list"></ul>
+            <div id="exclusions" class="exclusions" hidden>
+              <h4>Leave out</h4>
+              <ul id="exclusion-list" class="finding-list"></ul>
+            </div>
+            <div class="page-section">
+              <h4 id="pages-title">Project pages</h4>
+              <ul id="project-pages" class="plain-list"></ul>
+            </div>
+          </section>
 
-        <section class="card result-card ask-card" aria-labelledby="questions-title">
-          <div class="card-heading">
-            <h3 id="questions-title"><span class="section-icon ask" aria-hidden="true">?</span>2. What you need to ask the client</h3>
-            <span class="badge ask-badge">Doubts / unclear</span>
+          <section class="result-section" aria-labelledby="questions-title">
+            <h3 id="questions-title">What’s unclear</h3>
+            <ul id="unclear-findings" class="finding-list"></ul>
+            <div class="deadline-row">
+              <div>
+                <strong>Deadline</strong>
+                <span id="deadline-status" class="deadline-status"></span>
+                <button id="deadline-source" class="text-button deadline-source" type="button" aria-controls="source-message" aria-pressed="false" hidden>Show wording</button>
+              </div>
+              <p id="deadline-detail" class="help"></p>
+            </div>
+            <ul id="question-list" class="plain-list"></ul>
+            <p class="help" id="replies-complete" role="status" hidden>All follow-up questions are answered.</p>
+            <details id="replies" class="reply-details" hidden>
+              <summary>Add client replies</summary>
+              <div id="questions"></div>
+            </details>
+          </section>
+
+          <section class="result-section" aria-labelledby="suggest-title">
+            <h3 id="suggest-title">What you can recommend</h3>
+            <ul id="suggestions" class="finding-list"></ul>
+          </section>
+
+          <div class="action-bar">
+            <button class="button secondary" id="copy-questions" type="button">Copy client questions</button>
+            <button id="copy-build-prompt" class="button primary" type="button">Copy build prompt</button>
           </div>
-          <p class="help section-help">These things need answers before you start development.</p>
-          <ul id="question-list" class="plain-list detail-list"></ul>
-          <p class="help" id="replies-complete" role="status" hidden>All follow-up questions are answered.</p>
-          <details id="replies" class="reply-details" hidden>
-            <summary>Add client replies</summary>
-            <div id="questions"></div>
+          <p class="help" id="question-hint">Paste the questions into WhatsApp or email.</p>
+          <p id="question-status" class="help" role="status"></p>
+          <p id="prompt-status" class="help" role="status"></p>
+          <textarea id="client-message" rows="5" aria-label="Questions to send your client" readonly hidden></textarea>
+
+          <details id="prompt-preview" class="extra-details">
+            <summary>See the build prompt</summary>
+            <label class="sr-only" for="build-prompt">Build prompt text</label>
+            <textarea id="build-prompt" rows="12" readonly></textarea>
           </details>
-        </section>
 
-        <section class="card result-card suggest-card" aria-labelledby="suggest-title">
-          <div class="card-heading">
-            <h3 id="suggest-title"><span class="section-icon suggest" aria-hidden="true">+</span>3. What else you can suggest</h3>
-            <span class="badge suggest-badge">Our suggestions</span>
-          </div>
-          <p class="help section-help" id="suggestion-help">These are optional ideas. The client has not requested them yet.</p>
-          <div id="suggestions" class="suggestions"></div>
-        </section>
-
-        <section class="card result-card tech-card" aria-labelledby="tech-title">
-          <h3 id="tech-title"><span class="section-icon tech" aria-hidden="true">◇</span>4. Important project decisions</h3>
-          <p class="help section-help">Technical details that depend on the selected features.</p>
-          <ul id="technical-decisions" class="plain-list detail-list"></ul>
-        </section>
-      </div>
-
-      <div class="card next-actions">
-        <div class="action-row">
-          <button class="button secondary" id="copy-questions" type="button">Copy questions for client</button>
-          <a class="button primary" href="#preview">Open project brief</a>
+          <details class="extra-details" id="brief-tools">
+            <summary>Project brief and technical notes</summary>
+            <div id="approvals"></div>
+            <h4>Important project decisions</h4>
+            <ul id="technical-decisions" class="plain-list"></ul>
+            <a class="button secondary" href="#preview">Open project brief</a>
+          </details>
+          <p class="help" id="evidence-notice" role="status" hidden></p>
         </div>
-        <p class="help" id="question-hint">Paste the copied questions into the chat or email you use with your client.</p>
-        <p class="help" id="question-status" role="status"></p>
-        <textarea id="client-message" rows="5" aria-label="Questions to send your client" readonly hidden></textarea>
-      </div>
-
-      <details class="card evidence" id="evidence">
-        <summary>See the client’s original wording</summary>
-        <p class="help" id="evidence-notice" role="status" hidden></p>
-        <div class="evidence-grid">
-          <blockquote id="source-message" tabindex="0" aria-label="Original client message"></blockquote>
-          <div id="findings" class="findings"></div>
-        </div>
-        <p class="sr-only" id="source-feedback" aria-live="polite"></p>
-      </details>
-    </section>
+      </section>
+    </div>
 
     <section id="preview" hidden aria-labelledby="preview-title">
       <div class="page-intro preview-heading">
