@@ -1,3 +1,4 @@
+import { applyDomainRules, maskPII, validEntry, composeBrief } from "./shared.mjs";
 const hospitalRequest = "I need a modern hospital website with hospital information and doctor details. I also want patients to book appointments. Please complete it as soon as possible.";
 
 const hospitalDemo = {
@@ -6,30 +7,30 @@ const hospitalDemo = {
   projectType: "Website",
   summary: "You need to build a website for a hospital where visitors can learn about the hospital, view doctors and book appointments.",
   findings: [
-    { kind: "confirmed", label: "Hospital information page", quote: "hospital information" },
+    { kind: "confirmed", label: "Hospital information", quote: "hospital information" },
     { kind: "confirmed", label: "Doctor details and profiles", quote: "doctor details" },
     { kind: "confirmed", label: "Appointment booking facility", quote: "patients to book appointments" },
     { kind: "unclear", label: "Visual style", quote: "modern" },
     { kind: "unclear", label: "Deadline", quote: "as soon as possible" },
   ],
   pages: [
-    { name: "Hospital information page", detail: "Show information about the hospital.", kind: "suggested", quote: "hospital information" },
-    { name: "Doctor profiles", detail: "Show the details of the doctors the client selects.", kind: "suggested", quote: "doctor details" },
-    { name: "Book appointments", detail: "Let patients start booking. Confirm the booking process first.", kind: "suggested", quote: "patients to book appointments" },
+    { name: "Hospital information page", detail: "Hospital information and services", kind: "suggested", quote: "hospital information" },
+    { name: "Doctor profiles", detail: "Profiles for selected doctors", kind: "suggested", quote: "doctor details" },
+    { name: "Book appointments", detail: "Booking page · process to confirm", kind: "suggested", quote: "patients to book appointments" },
   ],
-  deadline: { status: "unclear", quote: "as soon as possible", prompt: "When exactly is the deadline?" },
+  deadline: { status: "unclear", quote: "as soon as possible", prompt: "When should the website go live?" },
   questions: [
-    { label: "Doctors to display", prompt: "Which doctors should be displayed?", context: "All doctors or only selected doctors?" },
-    { label: "Appointment process", prompt: "How should appointments work?", context: "Should patients choose available time slots, or send a request?" },
-    { label: "Visual style", prompt: "What does modern design mean?", context: "Does the client have a reference website or preferred colours?" },
-    { label: "Final delivery", prompt: "What should the finished website include or do for you to approve it?" },
+    { label: "Doctors to display", prompt: "Which doctors should we show?", context: "All doctors or only selected doctors?" },
+    { label: "Appointment process", prompt: "Should patients pick a time slot or send a booking request?", context: "Should patients choose available time slots, or send a request?" },
+    { label: "Visual style", prompt: "Do you have a website or colours you like?", context: "Does the client have a reference website or preferred colours?" },
+    { label: "Final delivery", prompt: "What should the finished site include?" },
   ],
   suggestions: ["Hospital departments", "Contact and location", "Admin dashboard", "Patient login"],
   suggestionDetails: {
-    "Hospital departments": "Separate pages for cardiology, dental, emergency and other departments.",
-    "Contact and location": "Show hospital address, phone number and map.",
-    "Admin dashboard": "Allow hospital staff to manage doctors and appointment requests.",
-    "Patient login": "Allow patients to access their own account.",
+    "Hospital departments": "Cardiology, dental, emergency and other departments",
+    "Contact and location": "Address, phone number and map",
+    "Admin dashboard": "Staff tools for doctors and appointment requests",
+    "Patient login": "Personal patient accounts",
   },
   technicalDecisions: [
     { label: "Backend", detail: "May be needed for appointment management." },
@@ -50,11 +51,11 @@ const clinicFindings = [
 
 const clinicQuestions = [
   { prompt: "What is the target launch date?", label: "Launch date" },
-  { prompt: "Do patients book live slots or request confirmation from staff?", label: "Booking rules" },
-  { prompt: "Who will provide the site copy and images?", label: "Content owner" },
-  { prompt: "What examples show the style the client wants?", label: "Visual direction" },
-  { prompt: "What budget should the project fit?", label: "Budget" },
-  { prompt: "What must work for the client to approve the site?", label: "Acceptance criteria" },
+  { prompt: "Live slots or staff confirmation?", label: "Booking rules" },
+  { prompt: "Who provides the text and photos?", label: "Content owner" },
+  { prompt: "Any design examples?", label: "Visual direction" },
+  { prompt: "What’s the budget?", label: "Budget" },
+  { prompt: "What should the finished site include?", label: "Acceptance criteria" },
 ];
 
 
@@ -76,6 +77,89 @@ const findingLabels = {
 const screens = ["request", "review", "preview"];
 let analyzedRequest = "";
 let analyzedDomain = "";
+let analyzedType = "";
+const selectedType = () => document.querySelector('input[name="project-type"]:checked').value;
+const recentKey = "briefready.recent.v1";
+
+function readRecent() {
+  try {
+    const items = JSON.parse(localStorage.getItem(recentKey) || "[]");
+    return Array.isArray(items) ? items.filter(validEntry) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent() {
+  if (!analysis) return;
+  const entry = {
+    request: analyzedRequest, domain: analyzedDomain, type: analyzedType, analysis,
+    answers: analysis.questions.map((q, i) => [q.prompt, questionFields[i].value]),
+    approvals: analysis.suggestions.filter((_, i) => suggestionFields[i].checked),
+    edited: draft.value !== generatedBrief ? draft.value : null,
+    previousEdits
+  };
+  const others = readRecent().filter(item => item.request !== entry.request ||
+    item.domain !== entry.domain || item.type !== entry.type);
+  try {
+    localStorage.setItem(recentKey, JSON.stringify([entry, ...others].slice(0, 10)));
+  } catch {
+    // The current analysis stays available when browser storage is full or disabled.
+  }
+}
+
+function setType(value) {
+  for (const choice of document.querySelectorAll('input[name="project-type"]')) {
+    choice.checked = choice.value === value;
+  }
+}
+
+function openRecent(entry) {
+  analyzedRequest = message.value = entry.request;
+  analyzedDomain = domainSelect.value = entry.domain;
+  analyzedType = entry.type;
+  setType(entry.type);
+  analysis = entry.analysis.clarityScore ? entry.analysis : applyDomainRules(entry.analysis,entry.request,entry.domain,entry.type);
+  renderAnalysis(new Map(entry.answers), new Set(entry.approvals));
+  generatedBrief = buildBrief();
+  draft.value = entry.edited ?? generatedBrief;
+  previousEdits = entry.previousEdits || "";
+  updateDraftControls();
+  clearRequestError();
+  updateRequestHint();
+  byId("analysis-status").textContent = "";
+  byId("recent-panel").close();
+  showReview();
+}
+
+function showRecentList() {
+  const list = byId("recent-list");
+  list.replaceChildren();
+  const entries = readRecent();
+  if (!entries.length) list.textContent = "Analyse a client message to save your first brief here.";
+  for (const entry of entries) {
+    const button = document.createElement("button");
+    button.className = "button secondary";
+    button.textContent = entry.analysis.title;
+    button.addEventListener("click", () => openRecent(entry));
+    const remove = document.createElement("button");
+    remove.type="button"; remove.className="text-button"; remove.textContent="Delete";
+    remove.setAttribute("aria-label","Delete "+entry.analysis.title);
+    remove.addEventListener("click",()=>{
+      const remaining=readRecent().filter(x=>x.request!==entry.request || x.domain!==entry.domain || x.type!==entry.type);
+      try {localStorage.setItem(recentKey,JSON.stringify(remaining)); showRecentList();}
+      catch {remove.textContent="Delete failed";}
+    });
+    const row=document.createElement("div"); row.className="actions"; row.append(button,remove); list.append(row);
+  }
+}
+
+for (const trigger of document.querySelectorAll("[data-panel]")) {
+  trigger.addEventListener("click", () => {
+    if (trigger.dataset.panel === "recent-panel") showRecentList();
+    byId(trigger.dataset.panel).showModal();
+  });
+}
 let sourceRanges = [];
 let analysis;
 let activeScreen;
@@ -110,14 +194,14 @@ const clinicDemo = {
   summary: "Create a clinic website where patients can book appointments.",
   findings: clinicFindings,
   pages: [
-    { name: "Clinic home page", detail: "Introduce the clinic.", kind: "suggested", quote: "clinic website" },
-    { name: "Appointment booking", detail: "Provide a way for patients to book. Confirm how staff will handle bookings.", kind: "suggested", quote: "appointment booking" },
+    { name: "Clinic home page", detail: "Clinic overview", kind: "suggested", quote: "clinic website" },
+    { name: "Appointment booking", detail: "Booking page · staff workflow to confirm", kind: "suggested", quote: "appointment booking" },
   ],
   deadline: { status: "unclear", quote: "ASAP", prompt: "What is the target launch date?" },
   questions: clinicQuestions,
   suggestions: ["Appointment reminders"],
   suggestionDetails: {
-    "Appointment reminders": "Send patients a reminder before their appointment.",
+    "Appointment reminders": "Reminders before appointments",
   },
   technicalDecisions: [
     { label: "Booking workflow", detail: "The implementation depends on how patients request appointments and staff confirm them." },
@@ -130,10 +214,14 @@ const demos = new Map([
 ]);
 
 function updateRequestHint() {
-  const isDemo = demos.has(normalizeRequest(message.value)) && !domainSelect.value;
+  const empty = !message.value.trim();
+  analyzeButton.hidden = empty;
+  byId("message-meta").hidden = empty;
+  byId("word-count").textContent = (message.value.trim().match(/\S+/g) || []).length + " words";
+  const isDemo = selectedType() === "Website" && demos.has(normalizeRequest(message.value)) && !domainSelect.value;
   byId("request-note").textContent = isDemo
-    ? "Example request · You can paste a WhatsApp or email message."
-    : "Live requests are sent to an AI service for analysis.";
+    ? " · Example request · Offline demo"
+    : "";
 }
 
 function clearRequestError() {
@@ -181,32 +269,31 @@ function showSource(selected = -1) {
     const finding = sourceRanges.find((range) => range.index === selected);
     source.scrollTop = Math.max(0, activeMark.offsetTop - 12);
     feedback.textContent = "Highlighted: " + finding.label;
-    if (window.matchMedia("(max-width: 670px)").matches) source.scrollIntoView({ block: "nearest" });
+    const rect = source.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) source.scrollIntoView({ block: "nearest" });
   } else {
     feedback.textContent = sourceRanges.length ? "Select a finding to highlight its exact wording." : "";
   }
 }
 
-function statusTag(label, kind) {
-  const tag = document.createElement("span");
-  tag.className = "tag " + kind;
-  tag.textContent = label;
-  return tag;
+function shortBullet(value) {
+  return value.replace(/[.\u3002]+$/u, "");
 }
 
-function findingText(label, detail, isQuote = false) {
-  const container = document.createElement("span");
-  container.className = "finding-text";
-  const title = document.createElement("strong");
-  title.textContent = label;
-  container.append(title);
-  if (detail) {
-    const text = document.createElement("span");
-    text.className = "finding-quote";
-    text.textContent = isQuote ? "“" + detail + "”" : detail;
-    container.append(text);
-  }
-  return container;
+function showCount(id, count, label) {
+  byId(id).textContent = count + " " + label + (count === 1 ? "" : "s");
+}
+
+function projectIcon(project) {
+  const descriptor = (project.title + " " + project.industry).toLowerCase();
+  if (/health|\bhospitals?\b|clinic|medical|dental|patient/.test(descriptor)) return "🏥";
+  if (/retail|commerce|\bstores?\b|\bshops?\b|catalog/.test(descriptor)) return "🛍️";
+  if (/educat|school|tutor|course|training/.test(descriptor)) return "🎓";
+  if (/food|restaur|bakery|cafe|café/.test(descriptor)) return "🍽️";
+  if (/estate|property|construct/.test(descriptor)) return "🏗️";
+  if (/travel|hotel|hospitality/.test(descriptor)) return "🧳";
+  if (/portfolio|design|studio/.test(descriptor)) return "🎨";
+  return /\b(app|application)\b/i.test(project.projectType) ? "📱" : "🌐";
 }
 
 function appendListItem(list, value) {
@@ -219,9 +306,9 @@ function appendListItem(list, value) {
 function appendDetailItem(list, title, description) {
   const item = document.createElement("li");
   const heading = document.createElement("strong");
-  heading.textContent = title;
+  heading.textContent = shortBullet(title);
   item.append(heading);
-  if (description) item.append(messageLine(description));
+  if (description) item.append(messageLine(shortBullet(description)));
   list.append(item);
   return item;
 }
@@ -244,8 +331,9 @@ function renderFindings() {
 
   for (const list of Object.values(lists)) list.replaceChildren();
   const evidenceNotice = byId("evidence-notice");
-  evidenceNotice.hidden = !analysis.discardedFindings;
-  evidenceNotice.textContent = "Some findings were left out because their quotes didn’t match the client’s message.";
+  const droppedPages = analysis.verificationReport?.discardedPages || 0;
+  evidenceNotice.hidden = !analysis.discardedFindings && !droppedPages;
+  evidenceNotice.textContent = (analysis.discardedFindings || 0) + " findings and " + droppedPages + " pages omitted during verification.";
 
   sourceRanges = [];
   for (const [index, finding] of analysis.findings.entries()) {
@@ -253,13 +341,12 @@ function renderFindings() {
     sourceRanges.push({ ...finding, index, end: finding.start + finding.quote.length });
     const item = document.createElement("li");
     const button = document.createElement("button");
-    button.className = "finding-card";
+    button.className = "finding-button";
     button.type = "button";
     button.dataset.highlight = String(index);
     button.setAttribute("aria-pressed", "false");
     button.setAttribute("aria-controls", "source-message");
-    const label = finding.kind === "confirmed" ? "Confirmed" : findingLabels[finding.kind];
-    button.append(statusTag(label, finding.kind), findingText(finding.label, finding.quote, true));
+    button.textContent = shortBullet(finding.label);
     button.addEventListener("click", () => showSource(index));
     item.append(button);
     lists[finding.kind].append(item);
@@ -278,9 +365,11 @@ function renderFindings() {
   }
   sourceRanges.sort((first, second) => severity[first.kind] - severity[second.kind]);
 
-  if (!tally.confirmed) lists.confirmed.append(messageLine("No clear requirements yet."));
-  byId("exclusions").hidden = !tally.excluded;
-  lists.unclear.hidden = !tally.unclear;
+  if (!tally.confirmed) appendListItem(lists.confirmed, "No confirmed items");
+  if (!tally.excluded) appendListItem(lists.excluded, "None stated");
+  showCount("build-count", tally.confirmed, "item");
+  showCount("exclusion-count", tally.excluded, "exclusion");
+  byId("wording-details").hidden = !tally.unclear;
   showSource();
 }
 
@@ -289,12 +378,14 @@ byId("deadline-source").addEventListener("click", () => {
 });
 
 function updateQuestionActions() {
-  const hasOpenQuestions = questionFields.some((field) => !field.value.trim());
+  const openCount = questionFields.filter((field) => !field.value.trim()).length;
+  byId("secondary-questions").hidden = !questionFields.slice(5).some(f=>!f.value.trim());
+  const hasOpenQuestions = openCount > 0;
+  showCount("question-count", openCount, "question");
   const allAnswered = questionFields.length > 0 && !hasOpenQuestions;
   byId("question-list").hidden = allAnswered;
   byId("replies-complete").hidden = !allAnswered;
-  byId("copy-questions").hidden = !hasOpenQuestions;
-  byId("question-hint").hidden = !hasOpenQuestions;
+  byId("question-actions").hidden = !hasOpenQuestions;
   byId("question-status").textContent = "";
   byId("client-message").hidden = true;
 }
@@ -304,12 +395,14 @@ function renderQuestions(previousAnswers) {
   const replies = byId("replies");
   const questions = byId("questions");
   questionList.replaceChildren();
+  byId("secondary-list").replaceChildren();
   questions.replaceChildren();
   replies.open = false;
   replies.hidden = analysis.questions.length === 0;
 
-  questionFields = analysis.questions.map((question) => {
-    const item = appendDetailItem(questionList, question.prompt, question.context);
+  questionFields = analysis.questions.map((question, index) => {
+    const item = appendListItem(index < 5 ? questionList : byId("secondary-list"), question.prompt);
+    if (question.context) item.append(messageLine(question.context));
 
     const label = document.createElement("label");
     label.className = "question";
@@ -323,7 +416,7 @@ function renderQuestions(previousAnswers) {
     field.addEventListener("input", () => {
       item.hidden = Boolean(field.value.trim());
       updateQuestionActions();
-      updateBuildPrompt();
+      renderDeadline();
     });
     label.append(prompt, field);
     questions.append(label);
@@ -333,7 +426,7 @@ function renderQuestions(previousAnswers) {
   if (!questionFields.length) {
     const unclear = analysis.findings.filter((finding) => finding.kind === "unclear");
     for (const finding of unclear) appendListItem(questionList, finding.label);
-    if (!unclear.length) appendListItem(questionList, "No follow-up questions from this message.");
+    if (!unclear.length) appendListItem(questionList, "No follow-up questions");
   }
   updateQuestionActions();
 }
@@ -346,24 +439,23 @@ function renderSuggestions(previousApprovals) {
 
   suggestionFields = analysis.suggestions.map((suggestion) => {
     const description = analysis.suggestionDetails?.[suggestion];
-    const item = document.createElement("li");
-    const card = document.createElement("div");
-    card.className = "finding-card";
-    card.append(statusTag("Optional", "optional"), findingText(suggestion, typeof description === "string" ? description : ""));
-    item.append(card);
-    suggestions.append(item);
+    appendDetailItem(suggestions, suggestion, typeof description === "string" ? description : "");
 
     const label = document.createElement("label");
     label.className = "approval";
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    checkbox.checked = previousApprovals.has(suggestion);
-    checkbox.addEventListener("change", updateBuildPrompt);
+    const conflict = analysis.conflicts.find(c=>c.type === "suggestion" && c.itemLabel === suggestion);
+    checkbox.checked = previousApprovals.has(suggestion) && !conflict;
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked && conflict && !window.confirm(conflict.message + " Include this despite the exclusion?")) checkbox.checked = false;
+    });
     label.append(checkbox, document.createTextNode("Add " + suggestion + " to the brief after client approval"));
     approvals.append(label);
     return checkbox;
   });
-  if (!suggestionFields.length) appendListItem(suggestions, "No recommendations for this request.");
+  showCount("suggestion-count", suggestionFields.length, "suggestion");
+  if (!suggestionFields.length) appendListItem(suggestions, "No suggestions");
 }
 
 function projectPagesLabel() {
@@ -379,6 +471,16 @@ function renderProjectPages() {
   list.replaceChildren();
   for (const page of analysis.pages) {
     const item = appendDetailItem(list, page.name, page.detail);
+    const start = analyzedRequest.indexOf(page.quote);
+    if (start >= 0) {
+      const index = analysis.findings.length + 1 + analysis.pages.indexOf(page);
+      sourceRanges.push({start,end:start+page.quote.length,kind:page.kind==="requested"?"confirmed":"unclear",index,label:page.name});
+      const button = document.createElement("button");
+      button.type="button"; button.className="finding-button"; button.textContent=page.name;
+      button.dataset.highlight=String(index); button.setAttribute("aria-controls","source-message");
+      button.addEventListener("click",()=>showSource(index));
+      item.querySelector("strong").replaceChildren(button);
+    }
     if (page.kind === "suggested") {
       const badge = document.createElement("span");
       badge.className = "page-note";
@@ -386,7 +488,7 @@ function renderProjectPages() {
       item.querySelector("strong").after(badge);
     }
   }
-  if (!analysis.pages.length) appendListItem(list, "No pages or screens identified yet.");
+  if (!analysis.pages.length) appendListItem(list, "No pages specified");
 }
 
 function renderDeadline() {
@@ -394,14 +496,11 @@ function renderDeadline() {
   const badge = byId("deadline-status");
   badge.dataset.state = status;
   badge.textContent = { clear: "Clear", unclear: "Unclear", not_provided: "Not provided" }[status];
+  const dateQuestion=analysis.questions.findIndex(q=>q.id==="deadline" || /^(deadline|launch date)$/i.test(q.label));
+  const answer=dateQuestion>=0 && questionFields[dateQuestion]?.value.trim();
+  if (answer) badge.textContent="Clarified by client";
   const detail = byId("deadline-detail");
-  if (status === "clear") {
-    detail.textContent = "Client’s wording: “" + quote + "”";
-  } else if (quote) {
-    detail.textContent = "Client’s wording: “" + quote + "”. Ask for a specific date.";
-  } else {
-    detail.textContent = "Ask the client to confirm the target date.";
-  }
+  detail.textContent = answer || (quote ? "“" + quote + "”" : "Target date to confirm");
 }
 
 function renderTechnicalDecisions() {
@@ -411,108 +510,53 @@ function renderTechnicalDecisions() {
     appendDetailItem(decisions, decision.label, decision.detail);
   }
   if (!decisions.childElementCount) {
-    appendListItem(decisions, "No technical decisions identified yet.");
+    appendListItem(decisions, "No technical decisions yet");
   }
 }
 
 function renderAnalysis(previousAnswers, previousApprovals) {
-  byId("review-title").textContent = analysis.title;
+  byId("summary").textContent = analysis.summary;
+  const score = analysis.clarityScore;
+  byId("clarity").value = score.percentage;
+  byId("clarity-label").textContent = score.label + " · " + score.settledCount + "/" + score.totalCount + " decisions covered (" + score.percentage + "%)";
+  byId("missing-list").replaceChildren();
+  for (const item of analysis.missing) appendDetailItem(byId("missing-list"),item.label,item.reason);
+  if (!analysis.missing.length) appendListItem(byId("missing-list"),"All required topics mentioned");
+  byId("conflict-banner").hidden = !analysis.conflicts.length;
+  byId("conflict-list").replaceChildren();
+  for (const conflict of analysis.conflicts) appendListItem(byId("conflict-list"),conflict.message);
+  byId("project-title").textContent = analysis.title;
+  byId("project-icon").textContent = projectIcon(analysis);
   const automatic = domainSelect.querySelector('option[value=""]');
   automatic.textContent = "Auto: " + analysis.industry;
   byId("project-meta").textContent = analysis.projectType;
-  const summary = byId("project-summary");
-  summary.textContent = analysis.summary ?? "";
-  summary.hidden = !analysis.summary;
-  byId("highlight-section").hidden = false;
+  byId("pages-details").open = false;
+  byId("wording-details").open = false;
   byId("brief-tools").open = false;
-  byId("prompt-preview").open = false;
   renderFindings();
   renderProjectPages();
-  renderDeadline();
+  showSource();
   renderQuestions(previousAnswers);
+  renderDeadline();
   renderSuggestions(previousApprovals);
   renderTechnicalDecisions();
-  updateBuildPrompt();
 }
 
-function updateBuildPrompt() {
-  const required = analysis.findings.filter(({kind}) => kind === "confirmed");
-  const exclusions = analysis.findings.filter(({kind}) => kind === "excluded");
-  const extras = analysis.suggestions.filter((_, index) => suggestionFields[index].checked);
-  const answers = [];
-  const openQuestions = [];
-
-  for (const [index, question] of analysis.questions.entries()) {
-    const answer = questionFields[index].value.trim();
-    if (answer) answers.push("- " + question.label + ": " + answer);
-    else openQuestions.push("- " + question.prompt);
-  }
-
-  const lines = [
-    "Build the following client project.",
-    "Project name: " + analysis.title,
-    "Project type: " + analysis.projectType,
-    "",
-    "What to make",
-    ...(required.length ? required.map(({label}) => "- " + label) : ["- No confirmed requirements. Ask the client before building."]),
-  ];
-  if (analysis.pages.length) {
-    lines.push("", projectPagesLabel(), ...analysis.pages.map((page) =>
-      "- " + page.name + (page.kind === "suggested" ? " (suggested layout)" : "") + " — " + page.detail));
-  }
-  if (exclusions.length) lines.push("", "Leave out", ...exclusions.map(({label}) => "- " + label));
-  if (extras.length) lines.push("", "Client-approved extras", ...extras.map((label) => "- " + label));
-  if (answers.length) lines.push("", "Client replies", ...answers);
-  if (analysis.deadline.status === "clear") lines.push("", "Client’s deadline: " + analysis.deadline.quote);
-  if (openQuestions.length) lines.push("", "Confirm before building anything these answers affect", ...openQuestions);
-  lines.push("", "Put the source and assets in one project folder with simple instructions to run it. Keep features within the agreed scope.");
-  byId("build-prompt").value = lines.join("\n");
-  byId("prompt-status").textContent = "";
+function plainQuestion(value) {
+  return value
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*|__|`+/g, "")
+    .replace(/(^|[\s(])([*_])([^*_\n]+)\2(?=[\s).?!,;:]|$)/g, "$1$3")
+    .replace(/^\s*(?:[-+*•]\s+|\d+[.)]\s+)/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function buildBrief() {
-  const byKind = (kind) => analysis.findings.filter((finding) => finding.kind === kind);
-  const deliverables = [
-    ...byKind("confirmed").map((finding) => finding.label),
-    ...analysis.suggestions.filter((_, index) => suggestionFields[index].checked),
-  ];
-  const exclusions = byKind("excluded").map((finding) => "- " + finding.label);
-  const decisions = analysis.deadline.status === "clear"
-    ? ["- **Deadline** — " + analysis.deadline.quote]
-    : [];
-  const openQuestions = [];
-  for (const [index, question] of analysis.questions.entries()) {
-    const answer = questionFields[index].value.trim();
-    decisions.push("- **" + question.label + "** — " + (answer || "To be confirmed"));
-    if (!answer) openQuestions.push("- " + question.prompt);
-  }
-  const evidence = analysis.findings.map(({ label, quote, kind }) =>
-    "- **" + findingLabels[kind] + " · " + label + "** — “" + quote.replace(/\r?\n/g, "\n  ") + "”");
-  return [
-    "# " + analysis.title + " project brief",
-    "",
-    "**Industry** — " + analysis.industry,
-    "**Project type** — " + analysis.projectType,
-    "",
-    "## Deliverables and requirements",
-    ...(deliverables.length ? deliverables.map((item) => "- [ ] " + item) : ["To be confirmed."]),
-    "",
-    "## Exclusions",
-    ...(exclusions.length ? exclusions : ["None stated."]),
-    "",
-    "## Project decisions",
-    ...(decisions.length ? decisions : ["No decisions recorded."]),
-    "",
-    "## Open questions",
-    ...(openQuestions.length ? openQuestions : ["No outstanding follow-up questions."]),
-    "",
-    "## Source evidence",
-    ...(evidence.length ? evidence : ["No findings with source evidence."]),
-    "",
-  ].join("\n");
+  return composeBrief(analysis, questionFields.map(f=>f.value), analysis.suggestions.filter((_,i)=>suggestionFields[i].checked));
 }
 
-async function analyzeLive(request, industryOverride) {
+async function analyzeLive(request, industryOverride, projectType) {
   if (location.protocol === "file:") {
     throw new Error("Start the BriefReady server and open its local address to use live analysis.");
   }
@@ -522,7 +566,7 @@ async function analyzeLive(request, industryOverride) {
     response = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ request, industryOverride }),
+      body: JSON.stringify({ request, industryOverride, projectType }),
     });
   } catch {
     throw new Error("BriefReady could not reach its server. Please try again.");
@@ -535,11 +579,14 @@ async function analyzeLive(request, industryOverride) {
 function setPending(value) {
   pending = value;
   message.disabled = value;
+  byId("mask-pii").disabled = value;
   analyzeButton.disabled = value;
   loadSample.disabled = value;
+  byId("type-options").disabled = value;
+  for (const trigger of document.querySelectorAll("[data-panel]")) trigger.disabled = value;
   domainSelect.disabled = value;
   byId("load-hospital").disabled = value;
-  analyzeButton.textContent = value ? "Analysing…" : "Analyse request";
+  analyzeButton.textContent = value ? "Analysing…" : "Analyse";
   byId("analysis-status").textContent = value ? "Reading your client’s message…" : "";
 }
 
@@ -552,7 +599,12 @@ function updateDraftControls() {
 
 function refreshDraft() {
   const nextBrief = buildBrief();
-  if (nextBrief !== generatedBrief) {
+  const preserve = draft.value !== generatedBrief && nextBrief !== generatedBrief;
+  byId("draft-notice").hidden = !preserve;
+  if (preserve) {
+    previousEdits = draft.value;
+    generatedBrief = nextBrief;
+  } else if (nextBrief !== generatedBrief) {
     if (draft.value !== generatedBrief) previousEdits = draft.value;
     generatedBrief = nextBrief;
     draft.value = generatedBrief;
@@ -565,11 +617,7 @@ function refreshDraft() {
 function focusScreen(screen) {
   const heading = byId(screen + "-title");
   heading.focus({ preventScroll: true });
-  if (screen === "review" && window.matchMedia("(max-width: 670px)").matches) {
-    heading.scrollIntoView({ block: "start" });
-  } else {
-    window.scrollTo(0, 0);
-  }
+  window.scrollTo(0, 0);
 }
 
 function showScreen() {
@@ -579,8 +627,15 @@ function showScreen() {
   if (requested && requested !== screen) history.replaceState(null, "", "#request");
 
   byId("workspace").hidden = screen === "preview";
-  byId("analysis-result").hidden = !analysis;
-  byId("analysis-empty").hidden = Boolean(analysis);
+  byId("request").hidden = screen !== "request";
+  byId("review").hidden = screen !== "review";
+  const requestNav = byId("request-nav");
+  const resultNav = byId("result-nav");
+  resultNav.hidden = !analysis;
+  for (const [link, current] of [[requestNav, screen === "request"], [resultNav, screen !== "request"]]) {
+    if (current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
   byId("preview").hidden = screen !== "preview";
   if (screen === "preview") refreshDraft();
   if (activeScreen && activeScreen !== screen) focusScreen(screen);
@@ -595,27 +650,29 @@ function showReview() {
   }
 }
 
-byId("load-hospital").addEventListener("click", () => {
-  message.value = hospitalRequest;
+function loadTemplate(request) {
+  byId("templates-panel").close();
+  location.hash = "request";
+  message.value = request;
   domainSelect.value = "";
+  setType("Website");
   clearRequestError();
   byId("analysis-status").textContent = "";
   updateRequestHint();
   message.focus();
-});
+}
 
-loadSample.addEventListener("click", () => {
-  message.value = clinicRequest;
-  domainSelect.value = "";
-  clearRequestError();
-  updateRequestHint();
-  byId("request-form").requestSubmit();
-});
+byId("load-hospital").addEventListener("click", () => loadTemplate(hospitalRequest));
+loadSample.addEventListener("click", () => loadTemplate(clinicRequest));
+byId("type-options").addEventListener("change", updateRequestHint);
+byId("questions").addEventListener("change", saveRecent);
+byId("approvals").addEventListener("change", saveRecent);
+draft.addEventListener("change", saveRecent);
 
 message.addEventListener("input", () => {
   clearRequestError();
   updateRequestHint();
-  byId("analysis-status").textContent = analysis && message.value.trim() !== analyzedRequest
+  byId("analysis-status").textContent = analysis && message.value.trim() && message.value.trim() !== analyzedRequest
     ? "Choose Analyse request to update the results."
     : "";
 });
@@ -624,11 +681,13 @@ message.addEventListener("input", () => {
 domainSelect.addEventListener("change", () => {
   updateRequestHint();
   byId("analysis-status").textContent = "Select Analyse request to apply the domain.";
+  location.hash = "request";
 });
 
 byId("request-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const request = message.value.trim();
+  const rawRequest = message.value.trim();
+  const request = byId("mask-pii").checked ? maskPII(rawRequest) : rawRequest;
   if (pending) return;
   clearRequestError();
 
@@ -640,9 +699,10 @@ byId("request-form").addEventListener("submit", async (event) => {
     return;
   }
 
+  const projectType = selectedType();
   const industryOverride = domainSelect.value;
   const sameRequest = Boolean(analysis) && request === analyzedRequest;
-  if (sameRequest && industryOverride === analyzedDomain) {
+  if (sameRequest && industryOverride === analyzedDomain && projectType === analyzedType) {
     byId("analysis-status").textContent = "";
     showReview();
     return;
@@ -650,8 +710,8 @@ byId("request-form").addEventListener("submit", async (event) => {
 
   setPending(true);
   try {
-    const sample = !industryOverride && demos.get(normalizeRequest(request));
-    const nextAnalysis = sample ? demoAnalysis(request, sample) : await analyzeLive(request, industryOverride);
+    const sample = projectType === "Website" && !industryOverride && demos.get(normalizeRequest(request));
+    const nextAnalysis = sample ? applyDomainRules(demoAnalysis(request, sample),request,industryOverride,projectType) : await analyzeLive(request, industryOverride, projectType);
     const previousAnswers = new Map();
     const previousApprovals = new Set();
     if (sameRequest) {
@@ -665,15 +725,11 @@ byId("request-form").addEventListener("submit", async (event) => {
     const savedEdits = draft.value !== generatedBrief ? draft.value : previousEdits;
     analyzedRequest = request;
     analyzedDomain = industryOverride;
+    analyzedType = projectType;
     const deadline = nextAnalysis.deadline ?? { status: "not_provided", quote: "" };
-    const questions = [...nextAnalysis.questions];
-    if (deadline.status !== "clear") {
-      const prompt = deadline.prompt || "What is the target date?";
-      const existingDateQuestion = questions.findIndex((question) =>
-        normalizeRequest(question.prompt) === normalizeRequest(prompt));
-      if (existingDateQuestion >= 0) questions.splice(existingDateQuestion, 1);
-      questions.unshift({ label: "Deadline", prompt });
-    }
+    const questions = nextAnalysis.questions
+      .map((question) => ({ ...question, prompt: plainQuestion(question.prompt) }))
+      .filter((question) => question.prompt);
     analysis = {
       ...nextAnalysis,
       industry: industryOverride || nextAnalysis.industry,
@@ -683,8 +739,9 @@ byId("request-form").addEventListener("submit", async (event) => {
     };
     generatedBrief = "";
     previousEdits = sameRequest ? savedEdits : "";
-    draft.value = "";
+    draft.value = sameRequest ? savedEdits : "";
     renderAnalysis(previousAnswers, previousApprovals);
+    saveRecent();
     showReview();
   } catch (problem) {
     error.textContent = problem instanceof SyntaxError
@@ -703,16 +760,19 @@ draft.addEventListener("input", () => {
   exportStatus.textContent = "";
 });
 byId("reset-draft").addEventListener("click", () => {
+  byId("draft-notice").hidden = true;
   previousEdits = draft.value;
   draft.value = generatedBrief;
   updateDraftControls();
   exportStatus.textContent = "";
+  saveRecent();
   draft.focus();
 });
 byId("restore-draft").addEventListener("click", () => {
   draft.value = previousEdits;
   updateDraftControls();
   exportStatus.textContent = "";
+  saveRecent();
   draft.focus();
 });
 
@@ -738,45 +798,23 @@ byId("copy").addEventListener("click", async () => {
   }
 });
 
-byId("copy-build-prompt").addEventListener("click", async () => {
-  const field = byId("build-prompt");
-  const status = byId("prompt-status");
-  try {
-    await navigator.clipboard.writeText(field.value);
-    status.textContent = "Build prompt copied.";
-  } catch {
-    byId("prompt-preview").open = true;
-    status.textContent = copySelection(field)
-      ? "Build prompt copied."
-      : "Prompt selected. Use your keyboard shortcut to copy it.";
-  }
-});
-
 byId("copy-questions").addEventListener("click", async () => {
   const openQuestions = analysis.questions.filter((_, index) => !questionFields[index].value.trim());
   if (!openQuestions.length) return;
-  const text = [
-    "Hi! Thanks for sharing your request. I have a few questions before I put together the project brief.",
-    "",
-    ...openQuestions.map(({ prompt }, index) => (index + 1) + ". " + prompt),
-  ].join("\n");
+  const text = openQuestions.map(({ prompt }) => prompt).join("\n");
 
   const status = byId("question-status");
-  const fallback = byId("client-message");
+  const field = byId("client-message");
+  field.value = text;
+  field.hidden = false;
+  const copiedMessage = "Questions copied. Paste them into your client’s chat.";
   try {
     await navigator.clipboard.writeText(text);
-    fallback.hidden = true;
-    status.textContent = "Questions copied.";
+    status.textContent = copiedMessage;
   } catch {
-    fallback.value = text;
-    fallback.hidden = false;
-    if (copySelection(fallback)) {
-      fallback.hidden = true;
-      byId("copy-questions").focus();
-      status.textContent = "Questions copied.";
-    } else {
-      status.textContent = "Use your keyboard shortcut to copy the selected questions.";
-    }
+    status.textContent = copySelection(field)
+      ? copiedMessage
+      : "Use your keyboard shortcut to copy the selected questions.";
   }
 });
 
@@ -795,7 +833,6 @@ byId("download").addEventListener("click", () => {
   exportStatus.textContent = "Markdown download started.";
 });
 
-if (!message.value) message.value = clinicRequest;
 updateRequestHint();
 window.addEventListener("hashchange", showScreen);
 showScreen();

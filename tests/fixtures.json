@@ -1,0 +1,336 @@
+[
+  {
+    "bucket": "normal",
+    "source": "Add a gallery.",
+    "quote": "gallery",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Please publish our catalogue.",
+    "quote": "catalogue",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "We need TEAM   PROFILES.",
+    "quote": "team profiles",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Let visitors book—a visit.",
+    "quote": "book a visit",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Email support is essential.",
+    "quote": "support",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Build my portfolio.",
+    "quote": "portfolio",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Include a Gallery-page.",
+    "quote": "gallery page",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Show a class timetable.",
+    "quote": "class timetable",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Provide a donation form.",
+    "quote": "donation form",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "normal",
+    "source": "Publish a restaurant menu.",
+    "quote": "restaurant menu",
+    "kind": "confirmed"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it modern. Deliver ASAP.",
+    "vague": "modern",
+    "date": "ASAP"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it simple. Deliver soon.",
+    "vague": "simple",
+    "date": "soon"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it clean. Deliver as soon as possible.",
+    "vague": "clean",
+    "date": "as soon as possible"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it nice. Deliver quickly.",
+    "vague": "nice",
+    "date": "quickly"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it best. Deliver urgent.",
+    "vague": "best",
+    "date": "urgent"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it basic. Deliver fast.",
+    "vague": "basic",
+    "date": "fast"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it mast. Deliver immediately.",
+    "vague": "mast",
+    "date": "immediately"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it achha. Deliver flexible.",
+    "vague": "achha",
+    "date": "flexible"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it like uber. Deliver whenever.",
+    "vague": "like uber",
+    "date": "whenever"
+  },
+  {
+    "bucket": "vague",
+    "source": "Make it etc.. Deliver jaldi.",
+    "vague": "etc.",
+    "date": "jaldi"
+  },
+  {
+    "bucket": "negation",
+    "source": "No online payments. Deliver ASAP.",
+    "quote": "online payments",
+    "conflict": "Stripe payment gateway"
+  },
+  {
+    "bucket": "negation",
+    "source": "Don't want a chatbot.",
+    "quote": "chatbot",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "Build without login.",
+    "quote": "login",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "Exclude video uploads.",
+    "quote": "video uploads",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "Skip invoices.",
+    "quote": "invoices",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "Never collect passwords.",
+    "quote": "collect passwords",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "Do not add analytics.",
+    "quote": "analytics",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "Everything except subscriptions.",
+    "quote": "subscriptions",
+    "conflict": ""
+  },
+  {
+    "bucket": "negation",
+    "source": "No payment gateway. Add online payments.",
+    "quote": "payment gateway",
+    "conflict": "Add online payments"
+  },
+  {
+    "bucket": "negation",
+    "source": "No need for accounts.",
+    "quote": "accounts",
+    "conflict": ""
+  },
+  {
+    "bucket": "domain",
+    "industry": "Healthcare",
+    "type": "Website",
+    "source": "Use booking requests and time slots.",
+    "covered": "booking",
+    "missing": "privacy"
+  },
+  {
+    "bucket": "domain",
+    "industry": "Healthcare",
+    "type": "Mobile app",
+    "source": "Android app for doctor schedules.",
+    "covered": "platform",
+    "missing": "cancellation"
+  },
+  {
+    "bucket": "domain",
+    "industry": "Healthcare",
+    "type": "Design",
+    "source": "Show the clinic address in Figma.",
+    "covered": "location",
+    "missing": "privacy"
+  },
+  {
+    "bucket": "domain",
+    "industry": "E-commerce",
+    "type": "E-commerce",
+    "source": "Use COD and guest checkout.",
+    "covered": "payment",
+    "missing": "returns"
+  },
+  {
+    "bucket": "domain",
+    "industry": "E-commerce",
+    "type": "Website",
+    "source": "Show stock and shipping zones.",
+    "covered": "inventory",
+    "missing": "refund"
+  },
+  {
+    "bucket": "domain",
+    "industry": "E-commerce",
+    "type": "Custom",
+    "source": "We offer a refund.",
+    "covered": "refund",
+    "missing": "integration"
+  },
+  {
+    "bucket": "domain",
+    "industry": "Education",
+    "type": "Website",
+    "source": "Use recorded lessons and an exam.",
+    "covered": "format",
+    "missing": "certificates"
+  },
+  {
+    "bucket": "domain",
+    "industry": "Education",
+    "type": "Mobile app",
+    "source": "Enable enrollment on Android.",
+    "covered": "enrollment",
+    "missing": "roles"
+  },
+  {
+    "bucket": "domain",
+    "industry": "General",
+    "type": "Design",
+    "source": "Hand over source files.",
+    "covered": "handoff",
+    "missing": "budget"
+  },
+  {
+    "bucket": "domain",
+    "industry": "General",
+    "type": "Custom",
+    "source": "Integrate with our scheduler.",
+    "covered": "integration",
+    "missing": "acceptance"
+  },
+  {
+    "bucket": "hinglish",
+    "source": "Bhai ek mast modern website chahiye, online payment abhi nahi rakhna, bas jaldi live kar do",
+    "quote": "online payment",
+    "date": "jaldi",
+    "vague": "mast"
+  },
+  {
+    "bucket": "hinglish",
+    "source": "Login nahi chahiye, fatafat launch karo",
+    "quote": "Login",
+    "date": "fatafat",
+    "vague": ""
+  },
+  {
+    "bucket": "hinglish",
+    "source": "Bina ads app banao, turant bhejo",
+    "quote": "ads",
+    "date": "turant",
+    "vague": ""
+  },
+  {
+    "bucket": "hinglish",
+    "source": "Abhi nahi chat banana, jaldi karo",
+    "quote": "chat",
+    "date": "jaldi",
+    "vague": ""
+  },
+  {
+    "bucket": "hinglish",
+    "source": "Mat dalna signup. Simple site chahiye.",
+    "quote": "signup",
+    "date": "",
+    "vague": "Simple"
+  },
+  {
+    "bucket": "hinglish",
+    "source": "बिना भुगतान साइट बनाएं। mast design chahiye",
+    "quote": "भुगतान",
+    "date": "",
+    "vague": "mast"
+  },
+  {
+    "bucket": "edge",
+    "name": "mask"
+  },
+  {
+    "bucket": "edge",
+    "name": "malformed"
+  },
+  {
+    "bucket": "edge",
+    "name": "shape"
+  },
+  {
+    "bucket": "edge",
+    "name": "oversize"
+  },
+  {
+    "bucket": "edge",
+    "name": "rate"
+  },
+  {
+    "bucket": "edge",
+    "name": "origin"
+  },
+  {
+    "bucket": "edge",
+    "name": "contentType"
+  },
+  {
+    "bucket": "edge",
+    "name": "history"
+  }
+]

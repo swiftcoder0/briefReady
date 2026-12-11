@@ -2,10 +2,16 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 
+import { applyDomainRules } from "./shared.mjs";
+export { applyDomainRules };
+export { maskPII } from "./shared.mjs";
+
 const assets = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
+  ["/shared.mjs", ["shared.mjs","text/javascript"]],
+  ["/domains.json", ["domains.json","application/json"]],
   ["/app.js", ["app.js", "text/javascript"]],
 ]);
 
@@ -21,7 +27,7 @@ const object = (properties) => ({
   additionalProperties: false,
 });
 
-const analysisSchema = object({
+export const analysisSchema = object({
   title: text,
   industry: text,
   projectType: text,
@@ -51,6 +57,7 @@ const instructions = [
   "Reply in the language the client mainly used. Preserve every source quote in its original language and spelling.",
   "Return a simple project name such as Hospital Website. Avoid suffixes such as Development or Project Brief. Classify the industry and project type. When unclear, use a neutral label or the local equivalent of To be confirmed.",
   "Write a one-sentence project summary in everyday language using only the confirmed scope.",
+  "The dashboard displays findings, pages and suggestions as bullets. Use short, plain labels and phrase-length descriptions for those fields. Write each follow-up question and deadline prompt in plain conversational language, without Markdown, numbering, or bullet symbols.",
   "List up to 10 website pages, app screens, or other project sections. Mark requested only when the client explicitly asks for that page or screen. You may suggest a page layout for confirmed features using suggested. Give one short detail and a verbatim quote supporting the content for each entry. Never present new features as pages.",
   "Classify the deadline separately. Clear requires an explicit, unambiguous date or anchored deadline in the request. If the client says ASAP, soon, or gives an ambiguous or conditional target, use unclear. If there is no timing request, use not_provided. Use the verbatim date or time phrase as the quote when present. Provide a short question to confirm the date when it is not clear, otherwise return an empty prompt.",
   "Extract up to 24 atomic project requirements or constraints. For each finding, include a short label that accurately restates the source and the shortest exact contiguous quote that supports it.",
@@ -70,31 +77,88 @@ class AnalysisError extends Error {
   }
 }
 
+class FormatError extends AnalysisError {
+  constructor() { super(502, "The AI returned invalid structured analysis. Please try again."); }
+}
+function fitsSchema(value, schema) {
+  if (schema.type === "string") return typeof value === "string" && (!schema.enum || schema.enum.includes(value));
+  if (schema.type === "array") return Array.isArray(value) && value.every(item => fitsSchema(item,schema.items));
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === schema.required.length &&
+    schema.required.every(k => Object.hasOwn(value,k) && fitsSchema(value[k],schema.properties[k]));
+}
+function normalized(value) {
+  const offsets = [], ends = [];
+  let text = "", offset = 0;
+  for (const ch of value) {
+    const word = /[\p{L}\p{M}\p{N}]/u.test(ch);
+    const token = word ? ch.toLowerCase() : " ";
+    if (word || !text.endsWith(" ")) {
+      for (let i=0; i<token.length; i++) {offsets.push(offset); ends.push(offset+ch.length);}
+      text += token;
+    }
+    offset += ch.length;
+  }
+  return {text, offsets, ends};
+}
+export function matchQuote(source, quote) {
+  if (!quote?.trim()) return null;
+  let start = source.indexOf(quote), end = start + quote.length;
+  if (start < 0) {
+    const src = normalized(source), needle = normalized(quote).text.trim();
+    if (!needle) return null;
+    const pos = (" "+src.text+" ").indexOf(" "+needle+" ");
+    if (pos < 0) return null;
+    start = src.offsets[pos]; end = src.ends[pos + needle.length - 1];
+  }
+  return {start,end,quote:source.slice(start,end)};
+}
+const negation = /\b(no need for|no|not|don['’]?t|do not|without|exclud(?:e|ing)|skip|never|except|nahi|nhi|na|mat|bina|baad mein)\b|नहीं|बिना/iu;
+function excludedSpan(source,span) {
+  const prefix = source.slice(Math.max(0,span.start-40),span.start).split(/[.!?\n]/).pop();
+  const suffix = source.slice(span.end).match(/^\s+(?:(?:abhi|chahiye)\s+)?(?:nahi|nhi|mat dalna|not needed|नहीं)\b/i)?.[0] || "";
+  const match = negation.exec(prefix + span.quote + suffix);
+  if (!match) return null;
+  const start = Math.min(span.start,span.start-prefix.length+match.index), end=span.end+suffix.length;
+  return {start,end,quote:source.slice(start,end)};
+}
+const vagueScope = /\b(?:modern|simple|clean|nice|best|basic|mast|achha|like\s+(?:uber|zomato)|etc\b\.?)(?!\w)/gi;
+const concreteTime = /\b(?:\d{1,4}[-/.]\d{1,2}(?:[-/.]\d{1,4})?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:\d+|one|two|three|four|six|ten)\s*(?:days?|weeks?|months?|din|hafte)|by\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|q[1-4])\b/i;
+function topicOverlap(a,b) {
+  const topics = text => text.toLowerCase().replace(/\b(stripe|razorpay|paypal|payments?|gateway|upi)\b/g,"payment")
+    .match(/[\p{L}\p{M}\d]+/gu)?.map(x=>x.replace(/s$/,"")).filter(x=>x.length>2 && !["the","and","for","with","without","online","not","exclude","need","add","feature","website","nahi","should","page"].includes(x)) || [];
+  const keys=new Set(topics(a));
+  return topics(b).some(x=>keys.has(x));
+}
 const clean = (value, limit) => typeof value === "string" ? value.trim().slice(0, limit) : "";
 
-function verifyAnalysis(result, requestText) {
+export function verifyAnalysis(result, requestText) {
+  if (!fitsSchema(result, analysisSchema)) throw new FormatError();
+  const verificationReport = {discardedFindings: Math.max(0, result.findings.length - 24),
+    discardedPages: Math.max(0, result.pages.length - 10), reclassifiedFindings: [], conflicts: []};
   if (!result || !Array.isArray(result.findings) || !Array.isArray(result.questions) ||
       !Array.isArray(result.suggestions)) {
-    throw new AnalysisError(502, "The analysis response could not be read. Please try again.");
+    throw new FormatError();
   }
 
   const findings = [];
   const seen = new Set();
-  let discardedFindings = 0;
-  for (const item of result.findings.slice(0, 24)) {
-    const kind = item?.kind;
-    const label = clean(item?.label, 300);
-    const quote = item?.quote;
-    const start = typeof quote === "string" && quote.trim() ? requestText.indexOf(quote) : -1;
 
-    if (start < 0 || !label || !findingKinds.includes(kind)) {
-      discardedFindings += 1;
-      continue;
+  for (const item of result.findings.slice(0, 24)) {
+    let kind = item?.kind;
+    let label = clean(item?.label, 300);
+    let span = matchQuote(requestText, item.quote);
+    if (!span || !label) { verificationReport.discardedFindings++; continue; }
+    const correction = kind === "confirmed" && excludedSpan(requestText, span);
+    if (correction) {
+      verificationReport.reclassifiedFindings.push({label, from:kind, to:"excluded", quote:correction.quote});
+      span = correction; kind = "excluded"; label = span.quote;
     }
+    const {start, end, quote} = span;
     const key = JSON.stringify([kind, label.toLowerCase(), start, quote.length]);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) { verificationReport.discardedFindings++; continue; }
     seen.add(key);
-    findings.push({ kind, label, quote, start });
+    findings.push({ kind, label, quote, start, end });
   }
 
   const pages = [];
@@ -105,22 +169,30 @@ function verifyAnalysis(result, requestText) {
     const quote = typeof item?.quote === "string" ? item.quote : "";
     const kind = item?.kind;
     const key = name.toLowerCase();
-    if (!name || !detail || !quote.trim() || !requestText.includes(quote) || seenPages.has(key)) continue;
-    if (kind !== "requested" && kind !== "suggested") continue;
+    const span = matchQuote(requestText, quote);
+    if (!name || !detail || !span || seenPages.has(key) || excludedSpan(requestText, span)) {
+      verificationReport.discardedPages++; continue;
+    }
     seenPages.add(key);
-    pages.push({ name, detail, quote, kind });
+    pages.push({ name, detail, ...span, kind });
+  }
+  for (const match of requestText.matchAll(vagueScope)) {
+    const start = match.index, end = start + match[0].length;
+    if (!findings.some(f => f.kind === "unclear" && f.start <= start && f.end >= end))
+      findings.push({kind:"unclear", label:match[0], quote:match[0], start, end});
   }
 
   const rawDeadline = result.deadline;
   const dateQuote = typeof rawDeadline?.quote === "string" ? rawDeadline.quote : "";
-  const quoteMatches = Boolean(dateQuote.trim() && requestText.includes(dateQuote));
+  const dateSpan = matchQuote(requestText, dateQuote);
+  const quoteMatches = Boolean(dateSpan);
   let deadlineStatus = "not_provided";
   if (rawDeadline?.status === "clear" || rawDeadline?.status === "unclear") {
-    deadlineStatus = rawDeadline.status === "clear" && quoteMatches ? "clear" : "unclear";
+    deadlineStatus = rawDeadline.status === "clear" && quoteMatches && concreteTime.test(dateSpan.quote) ? "clear" : "unclear";
   }
   const deadline = {
     status: deadlineStatus,
-    quote: deadlineStatus !== "not_provided" && quoteMatches ? dateQuote : "",
+    quote: deadlineStatus !== "not_provided" && quoteMatches ? dateSpan.quote : "",
     prompt: deadlineStatus === "clear" ? "" : clean(rawDeadline?.prompt, 300),
   };
 
@@ -142,6 +214,19 @@ function verifyAnalysis(result, requestText) {
     .map((item) => ({ label: clean(item?.label, 120), detail: clean(item?.detail, 400) }))
     .filter((item) => item.label && item.detail);
 
+  for (const exclusion of findings.filter(item => item.kind === "excluded")) {
+    const candidates = [...findings.filter(item => item.kind === "confirmed"),
+      ...[...ideas].map(([label, detail]) => ({kind:"suggestion", label, detail}))];
+    for (const item of candidates) {
+      if (!topicOverlap(exclusion.quote + " " + exclusion.label, item.label + " " + (item.detail || item.quote || ""))) continue;
+      verificationReport.conflicts.push({type:item.kind, itemLabel:item.label, exclusionLabel:exclusion.label,
+        exclusionQuote:exclusion.quote, message:item.label + " overlaps with the exclusion “" + exclusion.quote + "”."});
+      if (item.kind === "confirmed") {
+        verificationReport.reclassifiedFindings.push({label:item.label, from:"confirmed", to:"unclear", quote:item.quote});
+        item.kind = "unclear";
+      }
+    }
+  }
   return {
     title: clean(result.title, 150) || "Client project",
     industry: clean(result.industry, 90) || "To be confirmed",
@@ -150,7 +235,7 @@ function verifyAnalysis(result, requestText) {
     pages,
     deadline,
     findings,
-    discardedFindings,
+    discardedFindings: verificationReport.discardedFindings, verificationReport,
     questions,
     suggestions: [...ideas.keys()],
     suggestionDetails: Object.fromEntries(ideas),
@@ -219,10 +304,14 @@ function openAIRequest(apiKey, requestText, analysisInstructions) {
   };
 }
 
-function providerRequest(requestText, industryOverride) {
-  const analysisInstructions = industryOverride
+function providerRequest(requestText, industryOverride, projectType) {
+  let analysisInstructions = industryOverride
     ? instructions + "\nThe freelancer selected " + industryOverride + " as the industry. Use it for the industry label and to tailor questions and optional suggestions. Requirements still need evidence from the client message."
     : instructions;
+  if (projectType) {
+    analysisInstructions += "\nThe freelancer selected the project type " + projectType +
+      ". Use it as context for the brief. If it conflicts with the client message, ask for clarification. Use only the client message for source quotes.";
+  }
   const geminiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
   if (geminiKey) {
     const model = process.env.GEMINI_MODEL?.trim() || defaultGeminiModel;
@@ -239,8 +328,8 @@ function providerRequest(requestText, industryOverride) {
   throw new AnalysisError(503, "Live analysis needs a Gemini or OpenAI API key on the server. You can still use the clinic demo.");
 }
 
-async function analyze(requestText, fetchProvider, industryOverride) {
-  const request = providerRequest(requestText, industryOverride);
+async function analyze(requestText, fetchProvider, industryOverride, projectType) {
+  const request = providerRequest(requestText, industryOverride, projectType);
   const timeout = request.provider === "Gemini" ? 90_000 : 50_000;
   try {
     return await runAnalysis(request, requestText, fetchProvider, request.fallback ? 35_000 : timeout);
@@ -250,7 +339,18 @@ async function analyze(requestText, fetchProvider, industryOverride) {
   }
 }
 
-async function runAnalysis({ provider, url, auth, body, parse }, requestText, fetchProvider, timeout) {
+async function runAnalysis(request, source, fetcher, timeout) {
+  try { return await attempt(request,source,fetcher,timeout); }
+  catch (error) {
+    if (!(error instanceof FormatError)) throw error;
+    const body = structuredClone(request.body);
+    const reminder = "\nReturn exactly one valid JSON object with every required field, matching the schema.";
+    if (request.provider === "Gemini") body.systemInstruction.parts[0].text += reminder;
+    else body.instructions += reminder;
+    return attempt({...request,body},source,fetcher,timeout);
+  }
+}
+async function attempt({ provider, url, auth, body, parse }, requestText, fetchProvider, timeout) {
   const signal = AbortSignal.timeout(timeout);
   let response;
   let payload;
@@ -290,10 +390,10 @@ async function runAnalysis({ provider, url, auth, body, parse }, requestText, fe
 
   try {
     const result = verifyAnalysis(JSON.parse(parse(payload)), requestText);
-    return { ...result, provider };
+    return { ...result, provider, model: provider === "Gemini" ? decodeURIComponent(url.split("/models/")[1].split(":")[0]) : body.model };
   } catch (error) {
     if (error instanceof AnalysisError) throw error;
-    throw new AnalysisError(502, "The analysis response could not be read. Please try again.");
+    throw new FormatError();
   }
 }
 
@@ -328,7 +428,11 @@ async function readRequest(request) {
   if (industryOverride !== "" && !selectableDomains.has(industryOverride)) {
     throw new AnalysisError(400, "Choose a domain from the list or use automatic detection.");
   }
-  return { requestText, industryOverride };
+  const projectType = data?.projectType ?? "";
+  if (!["", "Website", "Mobile app", "Design", "E-commerce", "Custom"].includes(projectType)) {
+    throw new AnalysisError(400, "Choose a project type from the list.");
+  }
+  return { requestText, industryOverride, projectType };
 }
 
 function sendJson(response, status, data) {
@@ -339,11 +443,12 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-export function createBriefServer({ fetchProvider = fetch } = {}) {
+export function createBriefServer({ fetchProvider = fetch, publicHost = false, now = Date.now } = {}) {
+  const requests = new Map();
   return createServer(async (request, response) => {
     const port = request.socket.localPort;
     const host = request.headers.host;
-    if (host !== "127.0.0.1:" + port && host !== "localhost:" + port) {
+    if (!publicHost && host !== "127.0.0.1:" + port && host !== "localhost:" + port) {
       sendJson(response, 403, { error: "Open BriefReady on localhost." });
       return;
     }
@@ -357,12 +462,21 @@ export function createBriefServer({ fetchProvider = fetch } = {}) {
         response.writeHead(200, { "Content-Type": mime + "; charset=utf-8", "Cache-Control": "no-cache" });
         response.end(body);
       } else if (request.method === "POST" && pathname === "/api/analyze") {
-        if (request.headers.origin && request.headers.origin !== "http://" + host) {
+        if (request.headers.origin && !["http://"+host, "https://"+host].includes(request.headers.origin)) {
           throw new AnalysisError(403, "Analysis requests must come from BriefReady.");
         }
-        const { requestText, industryOverride } = await readRequest(request);
-        const result = await analyze(requestText, fetchProvider, industryOverride);
-        sendJson(response, 200, industryOverride ? { ...result, industry: industryOverride } : result);
+        const time = now(), cutoff = time - 60000;
+        for (const [ip,times] of requests) if (times.at(-1)<=cutoff) requests.delete(ip);
+        const ip=request.socket.remoteAddress;
+        const times=(requests.get(ip)||[]).filter(t=>t>cutoff);
+        if (times.length>=15) {
+          response.setHeader("Retry-After",String(Math.max(1,Math.ceil((times[0]-cutoff)/1000))));
+          sendJson(response,429,{error:"Too many requests. Please wait a minute before trying again."}); return;
+        }
+        times.push(time); requests.set(ip,times);
+        const { requestText, industryOverride, projectType } = await readRequest(request);
+        const result = await analyze(requestText, fetchProvider, industryOverride, projectType);
+        sendJson(response, 200, applyDomainRules(result, requestText, industryOverride, projectType));
       } else {
         sendJson(response, 404, { error: "Page not found." });
       }
@@ -375,9 +489,11 @@ export function createBriefServer({ fetchProvider = fetch } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.PORT || 4173);
-  const server = createBriefServer();
-  server.listen(port, "127.0.0.1", () => {
-    console.log("BriefReady is running at http://127.0.0.1:" + server.address().port + "/");
+  try { process.loadEnvFile(".env"); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  const port = Number(process.env.PORT || 3000);
+  const host = process.env.HOST || (process.env.PORT ? "0.0.0.0" : "127.0.0.1");
+  const server = createBriefServer({publicHost: !["localhost","127.0.0.1","::1"].includes(host)});
+  server.listen(port, host, () => {
+    console.log("BriefReady is running at http://" + host + ":" + server.address().port + "/");
   });
 }

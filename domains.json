@@ -1,0 +1,368 @@
+{
+  "domains": {
+    "General": [
+      {
+        "id": "budget",
+        "label": "Budget range",
+        "priority": "high",
+        "matchKeywords": [
+          "budget",
+          "cost",
+          "rupees",
+          "kharcha",
+          "bajat",
+          "बजट"
+        ],
+        "defaultQuestion": "What budget range should I work within?",
+        "reason": "Budget sets the scope of the quote."
+      },
+      {
+        "id": "deadline",
+        "label": "Target deadline",
+        "priority": "high",
+        "matchKeywords": [
+          "deadline",
+          "launch date",
+          "go live",
+          "asap",
+          "jaldi",
+          "kab tak",
+          "तारीख"
+        ],
+        "defaultQuestion": "When does this need to go live?",
+        "reason": "Timing affects delivery and price."
+      },
+      {
+        "id": "content",
+        "label": "Content ownership",
+        "priority": "medium",
+        "matchKeywords": [
+          "content",
+          "copywriting",
+          "photos",
+          "likhega",
+          "tasveer",
+          "सामग्री"
+        ],
+        "defaultQuestion": "Who will supply the text and images?",
+        "reason": "Content ownership affects effort."
+      },
+      {
+        "id": "acceptance",
+        "label": "Definition of done",
+        "priority": "high",
+        "matchKeywords": [
+          "acceptance",
+          "sign off",
+          "approval criteria",
+          "manzoori",
+          "मंजूरी"
+        ],
+        "defaultQuestion": "What will you check before approving the finished work?",
+        "reason": "Agree on a measurable handover."
+      },
+      {
+        "id": "hosting",
+        "label": "Launch ownership",
+        "priority": "medium",
+        "matchKeywords": [
+          "hosting",
+          "deployment",
+          "domain name",
+          "host karega",
+          "होस्टिंग"
+        ],
+        "defaultQuestion": "Who will handle hosting or publication?",
+        "reason": "Someone must own launch and ongoing costs."
+      }
+    ],
+    "Healthcare": [
+      {
+        "id": "booking",
+        "label": "Appointment workflow",
+        "priority": "high",
+        "matchKeywords": [
+          "time slots",
+          "booking request",
+          "walk-in",
+          "appointment booking",
+          "parchi",
+          "पर्ची"
+        ],
+        "defaultQuestion": "How should patients book appointments?",
+        "reason": "Booking rules determine the patient workflow."
+      },
+      {
+        "id": "cancellation",
+        "label": "Cancellation rules",
+        "priority": "medium",
+        "matchKeywords": [
+          "cancel",
+          "reschedule",
+          "radd",
+          "रद्द"
+        ],
+        "defaultQuestion": "How should patients change or cancel bookings?",
+        "reason": "Staff need a clear cancellation process."
+      },
+      {
+        "id": "privacy",
+        "label": "Patient data handling",
+        "priority": "high",
+        "matchKeywords": [
+          "patient data",
+          "privacy",
+          "consent",
+          "mareez ka data",
+          "गोपनीयता"
+        ],
+        "defaultQuestion": "What patient information can the service collect and who may see it?",
+        "reason": "Patient information needs access rules."
+      },
+      {
+        "id": "schedules",
+        "label": "Doctor schedules and departments",
+        "priority": "high",
+        "matchKeywords": [
+          "doctor schedule",
+          "availability",
+          "department",
+          "vibhag",
+          "विभाग"
+        ],
+        "defaultQuestion": "Which doctors, departments and schedules should appear?",
+        "reason": "Visitors need accurate staff availability."
+      },
+      {
+        "id": "location",
+        "label": "Location and emergency information",
+        "priority": "medium",
+        "matchKeywords": [
+          "address",
+          "emergency",
+          "pata",
+          "पता"
+        ],
+        "defaultQuestion": "Which locations and emergency contacts should appear?",
+        "reason": "Patients need the correct contact details."
+      }
+    ],
+    "E-commerce": [
+      {
+        "id": "payment",
+        "label": "Payment methods",
+        "priority": "high",
+        "matchKeywords": [
+          "payment",
+          "payments",
+          "cod",
+          "upi",
+          "bhugtan",
+          "भुगतान"
+        ],
+        "defaultQuestion": "Which payment methods should customers use?",
+        "reason": "Checkout depends on payment choices."
+      },
+      {
+        "id": "inventory",
+        "label": "Inventory and catalogue size",
+        "priority": "high",
+        "matchKeywords": [
+          "inventory",
+          "stock",
+          "product count",
+          "kitne product",
+          "स्टॉक"
+        ],
+        "defaultQuestion": "How many products are there and who updates stock?",
+        "reason": "Catalogue size affects setup and maintenance."
+      },
+      {
+        "id": "shipping",
+        "label": "Shipping zones",
+        "priority": "high",
+        "matchKeywords": [
+          "shipping",
+          "delivery zone",
+          "pincode",
+          "kahan delivery",
+          "पिनकोड"
+        ],
+        "defaultQuestion": "Where will you deliver orders?",
+        "reason": "Delivery coverage determines checkout rules."
+      },
+      {
+        "id": "returns",
+        "label": "Returns policy",
+        "priority": "medium",
+        "matchKeywords": [
+          "returns",
+          "return policy",
+          "wapasi",
+          "वापसी"
+        ],
+        "defaultQuestion": "When can a customer return an order?",
+        "reason": "The store needs a returns workflow."
+      },
+      {
+        "id": "refund",
+        "label": "Refund process",
+        "priority": "medium",
+        "matchKeywords": [
+          "refund",
+          "paisa wapas",
+          "रिफंड"
+        ],
+        "defaultQuestion": "How should refunds be issued?",
+        "reason": "Refund handling affects support and payments."
+      }
+    ],
+    "Education": [
+      {
+        "id": "roles",
+        "label": "Learner and staff roles",
+        "priority": "high",
+        "matchKeywords": [
+          "student role",
+          "teachers",
+          "admin access",
+          "shikshak",
+          "शिक्षक"
+        ],
+        "defaultQuestion": "Who needs learner, teacher or administrator access?",
+        "reason": "Different roles need different permissions."
+      },
+      {
+        "id": "format",
+        "label": "Course format",
+        "priority": "high",
+        "matchKeywords": [
+          "recorded",
+          "live class",
+          "pdf",
+          "online kaksha",
+          "कक्षा"
+        ],
+        "defaultQuestion": "Are lessons live, recorded or downloadable?",
+        "reason": "Delivery format affects implementation."
+      },
+      {
+        "id": "enrollment",
+        "label": "Enrollment and access",
+        "priority": "high",
+        "matchKeywords": [
+          "enrollment",
+          "enrolment",
+          "enroll",
+          "admission",
+          "dakhila",
+          "दाखिला"
+        ],
+        "defaultQuestion": "Who can enrol and when can they access lessons?",
+        "reason": "Access rules control course availability."
+      },
+      {
+        "id": "assessment",
+        "label": "Assessments",
+        "priority": "medium",
+        "matchKeywords": [
+          "quiz",
+          "assessment",
+          "exam",
+          "pariksha",
+          "परीक्षा"
+        ],
+        "defaultQuestion": "How will learners be assessed?",
+        "reason": "Assessments affect learner and staff tools."
+      },
+      {
+        "id": "certificates",
+        "label": "Certificates",
+        "priority": "medium",
+        "matchKeywords": [
+          "certificate",
+          "certification",
+          "praman patra",
+          "प्रमाणपत्र"
+        ],
+        "defaultQuestion": "Will learners receive certificates?",
+        "reason": "Certification affects completion and reporting."
+      }
+    ]
+  },
+  "projectTypes": {
+    "Website": [
+      {
+        "id": "browsers",
+        "label": "Browser support",
+        "priority": "medium",
+        "matchKeywords": [
+          "browser",
+          "responsive",
+          "mobile friendly",
+          "mobile par"
+        ],
+        "defaultQuestion": "Which devices and browsers should the site support?",
+        "reason": "This decision affects the project estimate."
+      }
+    ],
+    "Mobile app": [
+      {
+        "id": "platform",
+        "label": "Mobile platforms",
+        "priority": "medium",
+        "matchKeywords": [
+          "android",
+          "ios",
+          "dono platform"
+        ],
+        "defaultQuestion": "Which mobile platforms should we support?",
+        "reason": "This decision affects the project estimate."
+      }
+    ],
+    "Design": [
+      {
+        "id": "handoff",
+        "label": "Design handover",
+        "priority": "medium",
+        "matchKeywords": [
+          "figma",
+          "source files",
+          "design file",
+          "kaunsi file"
+        ],
+        "defaultQuestion": "Which design files do you need at handover?",
+        "reason": "This decision affects the project estimate."
+      }
+    ],
+    "E-commerce": [
+      {
+        "id": "checkout",
+        "label": "Checkout flow",
+        "priority": "medium",
+        "matchKeywords": [
+          "guest checkout",
+          "cart",
+          "tokri"
+        ],
+        "defaultQuestion": "How should customers complete checkout?",
+        "reason": "This decision affects the project estimate."
+      }
+    ],
+    "Custom": [
+      {
+        "id": "integration",
+        "label": "Integration needs",
+        "priority": "medium",
+        "matchKeywords": [
+          "integration",
+          "integrate",
+          "connect",
+          "jodna"
+        ],
+        "defaultQuestion": "Which existing systems must this project connect to?",
+        "reason": "This decision affects the project estimate."
+      }
+    ]
+  }
+}
