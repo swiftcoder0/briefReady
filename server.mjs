@@ -255,7 +255,7 @@ export function verifyAnalysis(result, requestText) {
   };
 }
 
-const defaultGeminiModel = "gemini-3.1-flash-lite";
+const defaultGeminiModel = "gemini-4-hydrogen";
 
 function geminiRequest(apiKey, requestText, model, analysisInstructions) {
   return {
@@ -329,7 +329,7 @@ function providerRequest(requestText, industryOverride, projectType) {
     const model = process.env.GEMINI_MODEL?.trim() || defaultGeminiModel;
     const primary = geminiRequest(geminiKey, requestText, model, analysisInstructions);
     const fallback = model === defaultGeminiModel
-      ? geminiRequest(geminiKey, requestText, "gemini-4-hydrogen", analysisInstructions)
+      ? geminiRequest(geminiKey, requestText, "gemini-3.5-flash-lite", analysisInstructions)
       : null;
     return { ...primary, fallback };
   }

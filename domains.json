@@ -63,12 +63,13 @@
       },
       {
         "id": "hosting",
-        "label": "Launch ownership",
+        "label": "Domain/hosting",
         "priority": "medium",
         "matchKeywords": [
           "hosting",
           "deployment",
           "domain name",
+          "domain",
           "host karega",
           "होस्टिंग"
         ],
@@ -293,7 +294,24 @@
   "projectTypes": {
     "Website": [
       {
+        "id": "features",
+        "label": "Core features",
+        "priority": "high",
+        "matchKeywords": ["core features", "functionality", "features"],
+        "defaultQuestion": "What should visitors be able to do on the website?",
+        "reason": "The main features determine the work involved."
+      },
+      {
+        "id": "pages",
+        "label": "Pages/sections",
+        "priority": "high",
+        "matchKeywords": ["page", "pages", "section", "sections", "sitemap"],
+        "defaultQuestion": "Which pages or sections should the website include?",
+        "reason": "The page list sets the amount of design and content work."
+      },
+      {
         "id": "browsers",
+        "followUpOnly": true,
         "label": "Browser support",
         "priority": "medium",
         "matchKeywords": [

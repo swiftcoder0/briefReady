@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {once} from "node:events";
 import fixtures from "./fixtures.json" with {type:"json"};
 import {verifyAnalysis, applyDomainRules, createBriefServer} from "../server.mjs";
-import {maskPII, composeBrief,validEntry} from "../shared.mjs";
+import {readinessWithAnswers, maskPII, composeBrief,validEntry} from "../shared.mjs";
 
 const metrics={claims:0,backed:0,negated:0,vague:0,leaked:0};
 function payload(){
@@ -71,3 +71,23 @@ for(const [i,f] of fixtures.entries())test((i+1)+" "+f.bucket+" "+(f.source||f.n
 after(()=>console.log("Verified offsets:",metrics.backed+"/"+metrics.claims,
   (100*metrics.backed/metrics.claims)+"%; negated wrongly confirmed:",metrics.negated,
   "; vague dates wrongly clear:",metrics.vague,"; unapproved suggestions in deliverables:",metrics.leaked));
+
+test("website decisions distinguish requested work, proposed pages and client replies", () => {
+  const request = "Gym website with trainer profiles. Deliver ASAP.";
+  const input = payload();
+  input.findings = [finding("trainer profiles")];
+  input.pages = [{name:"Trainers", detail:"Profiles", quote:"trainer profiles", kind:"suggested"}];
+  input.deadline = {status:"unclear", quote:"ASAP", prompt:"When is launch?"};
+  const analysis = applyDomainRules(verifyAnalysis(input, request), request);
+  const base = analysis.readinessBreakdown;
+  assert.equal(base.totalCount, 7);
+  assert.equal(base.percentage, 14);
+  const statuses = Object.fromEntries(base.decisions.map(item => [item.id, item.status]));
+  assert.deepEqual(statuses, {features:"settled", pages:"missing", deadline:"unclear",
+    budget:"missing", content:"missing", hosting:"missing", acceptance:"missing"});
+  const answers = analysis.questions.map(q => q.id === "deadline" ? "June 1" : " ");
+  assert.equal(readinessWithAnswers(analysis, answers).percentage, 29);
+  assert.match(composeBrief(analysis, answers, []), /29%/);
+  assert.equal(readinessWithAnswers(analysis, []).percentage, 14);
+  assert.equal(applyDomainRules(input, request, "Healthcare").readinessBreakdown.totalCount, 12);
+});

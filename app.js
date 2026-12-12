@@ -1,4 +1,4 @@
-import { applyDomainRules, maskPII, validEntry, composeBrief } from "./shared.mjs";
+import { readinessWithAnswers, applyDomainRules, maskPII, validEntry, composeBrief } from "./shared.mjs";
 const hospitalRequest = "I need a modern hospital website with hospital information and doctor details. I also want patients to book appointments. Please complete it as soon as possible.";
 
 const hospitalDemo = {
@@ -121,7 +121,7 @@ function openRecent(entry) {
   analyzedDomain = domainSelect.value = entry.domain;
   analyzedType = entry.type;
   setType(entry.type);
-  analysis = entry.analysis.clarityScore ? entry.analysis : applyDomainRules(entry.analysis,entry.request,entry.domain,entry.type);
+  analysis = entry.analysis.readinessBreakdown ? entry.analysis : applyDomainRules(entry.analysis,entry.request,entry.domain,entry.type);
   renderAnalysis(new Map(entry.answers), new Set(entry.approvals));
   generatedBrief = buildBrief();
   draft.value = entry.edited ?? generatedBrief;
@@ -473,7 +473,27 @@ byId("deadline-source").addEventListener("click", () => {
   showSource(Number(byId("deadline-source").dataset.highlight));
 });
 
+function renderReadiness() {
+  const score = readinessWithAnswers(analysis, questionFields.map(field => field.value));
+  const { decisions, settledCount, totalCount, percentage } = score;
+  byId("clarity").textContent = percentage + "%";
+  byId("score-arc").style.strokeDasharray = percentage + " 100";
+  byId("clarity-label").textContent = settledCount + " of " + totalCount +
+    " settled · " + (totalCount - settledCount) + " open";
+  const list = byId("score-items");
+  list.replaceChildren();
+  for (const settled of [true, false]) {
+    const items = decisions.filter(item => (item.status === "settled") === settled);
+    const title = settled ? "Settled" : "Open";
+    list.append(element("strong", "", title + " (" + items.length + ")"));
+    for (const item of items) {
+      list.append(element("p", "", settled ? item.label : item.label + " · " + item.status));
+    }
+  }
+}
+
 function updateQuestionActions() {
+  renderReadiness();
   const openCount = questionFields.filter((field) => !field.value.trim()).length;
   const hasOpenQuestions = openCount > 0;
   showCount("question-count",openCount,"unanswered question");
@@ -599,13 +619,9 @@ function renderTechnicalDecisions() {
 
 function renderAnalysis(previousAnswers, previousApprovals) {
   byId("summary").textContent = analysis.summary;
-  const score = analysis.clarityScore;
-  byId("clarity").textContent = score.percentage + "%";
-  byId("score-arc").style.strokeDasharray = score.percentage + " 100";
+  byId("score-details").open = false;
   byId("toggle-source").hidden = analyzedRequest.length < 180 && analyzedRequest.split("\n").length < 3;
   setFullRequest(false);
-  byId("clarity-label").textContent = score.label;
-  byId("clarity-label").title = score.label + " · " + score.settledCount + "/" + score.totalCount + " decisions covered (" + score.percentage + "%)";
   byId("missing-list").replaceChildren();
   for (const item of analysis.missing) byId("missing-list").append(requirementRow(item,"missing"));
   setMissingLimit(false);

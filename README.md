@@ -20,7 +20,7 @@ Add a server-side key to the ignored local `.env` file or set an environment var
 
 | Setting | Behaviour |
 |---|---|
-| `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Enables Google's Gemini API. Default model is `gemini-3.1-flash-lite`. The default configuration can retry temporary provider failures using `gemini-4-hydrogen`. Set `GEMINI_MODEL` to select another model. |
+| `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Enables Google's Gemini API. Default model is `gemini-4-hydrogen`. The default configuration can retry temporary provider failures using `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` to select another model. |
 | `OPENAI_API_KEY` | Enables OpenAI's Responses API when no Gemini key is set. The configured default is `gpt-6.1-terra`. Override with `OPENAI_MODEL`. |
 
 Live analysis sends the request to the selected external service. The optional masking switch replaces detected email addresses, phone numbers, links and UPI handles before transmission. The resulting analysis and saved request use placeholders. Names, addresses and other sensitive free text can remain. Recent briefs are stored in this browser's localStorage, with a limit of ten and a Delete control.
@@ -56,9 +56,9 @@ node --check shared.mjs
 npm test
 ```
 
-The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. The 12 December 2026 run passed 66/66 tests, including the fixture suite and the proxy rate-limit test.
+The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. The 12 December 2026 run passed 67/67 tests, including the fixture suite and the proxy rate-limit test.
 
-To test actual generation with your configured key, run `node tests/live-smoke.mjs`. This starts a temporary local server and sends one synthetic project request to its API. Provider retries can make additional upstream calls. The smoke test is separate from npm test. The Gemini primary returned HTTP 200 during verification. Google also listed the fallback as supporting generation. OpenAI model access was not verified.
+To test actual generation with your configured key, run `node tests/live-smoke.mjs`. This starts a temporary local server and sends one synthetic project request to its API. Provider retries can make additional upstream calls. The smoke test is separate from npm test. The Gemini primary returned HTTP 200 during verification. The fallback returned HTTP 200 on a direct JSON generation probe. OpenAI model access was not verified.
 
 ## Three Tracked Improvements & Measured Metrics
 
@@ -76,4 +76,4 @@ Codex assisted with implementation and verification. Live analysis sends the sub
 
 ## Interpretation limits
 
-A matching quote establishes where the text came from. Keyword rules can miss paraphrases, select the first repeated phrase, or attach a negation to the wrong item in a complex clause. The readiness score measures coverage of configured decision slots in the original request. An entered reply can clarify the deadline badge without recalculating that original score. The fixtures measure known cases and do not establish accuracy on arbitrary client messages. Read the surrounding text before quoting or sending the brief.
+A matching quote establishes where the text came from. Keyword rules can miss paraphrases, select the first repeated phrase, or attach a negation to the wrong item in a complex clause. Website readiness counts seven decisions plus applicable industry decisions. Open Decision breakdown to see which are settled. Each nonblank Client reply linked to a tracked decision settles it, and clearing the reply restores its original status. Extra follow-ups such as browser support do not affect the percentage. The score measures coverage, not the quality of the replies. The fixtures measure known cases and do not establish accuracy on arbitrary client messages. Read the surrounding text before quoting or sending the brief.
