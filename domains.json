@@ -1,4 +1,10 @@
 {
+  "websiteSections": [
+    {"name": "Courses", "terms": ["courses", "course list", "course catalogue", "course catalog"]},
+    {"name": "Faculty details", "terms": ["faculty details", "faculty profiles", "faculty"]},
+    {"name": "Lead form", "terms": ["lead capture form", "lead generation form", "lead form", "inquiry form", "enquiry form"]},
+    {"name": "Batch notes", "terms": ["batch notes", "class notes", "study notes"]}
+  ],
   "domains": {
     "General": [
       {
@@ -35,7 +41,7 @@
       {
         "id": "content",
         "label": "Content ownership",
-        "priority": "medium",
+        "priority": "high",
         "matchKeywords": [
           "content",
           "copywriting",
@@ -64,7 +70,7 @@
       {
         "id": "hosting",
         "label": "Domain/hosting",
-        "priority": "medium",
+        "priority": "high",
         "matchKeywords": [
           "hosting",
           "deployment",
@@ -264,6 +270,7 @@
       },
       {
         "id": "assessment",
+        "followUpUnlessMentioned": true,
         "label": "Assessments",
         "priority": "medium",
         "matchKeywords": [
@@ -278,6 +285,7 @@
       },
       {
         "id": "certificates",
+        "followUpUnlessMentioned": true,
         "label": "Certificates",
         "priority": "medium",
         "matchKeywords": [

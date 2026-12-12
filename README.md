@@ -27,7 +27,7 @@ Live analysis sends the request to the selected external service. The optional m
 
 ## Review and export
 
-Click a finding or page to see its source wording. Review Missing details and the readiness score, then use Questions → Copy unanswered questions to ask the client about unresolved decisions. Open Questions and enter each answer in its Client reply field. Record approval for optional suggestions before including them as deliverables. Open project brief to edit, copy or download the Markdown. Proposed page layouts are identified separately within the pages section.
+Click a finding or page to see its source wording. Review Missing details and the readiness score, then use Questions → Copy unanswered to ask the client about unresolved decisions. The Questions tab and both copy actions use up to seven questions. Additional decisions stay in Scope. Use Add client reply in Scope or expand a question in Questions. Enter the answer and select Confirm reply. Reopen question restores its original status. Record approval for optional suggestions before including them as deliverables. Open Brief to edit text inline, review the checklist, copy the brief or download Markdown. Proposed page layouts are identified separately within the pages section.
 
 ## Architecture and deployment
 
@@ -56,7 +56,7 @@ node --check shared.mjs
 npm test
 ```
 
-The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. The 12 December 2026 run passed 67/67 tests, including the fixture suite and the proxy rate-limit test.
+The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. The 12 December 2026 run passed 71/71 tests, including the fixture suite and the proxy rate-limit test.
 
 To test actual generation with your configured key, run `node tests/live-smoke.mjs`. This starts a temporary local server and sends one synthetic project request to its API. Provider retries can make additional upstream calls. The smoke test is separate from npm test. The Gemini primary returned HTTP 200 during verification. The fallback returned HTTP 200 on a direct JSON generation probe. OpenAI model access was not verified.
 
@@ -76,4 +76,4 @@ Codex assisted with implementation and verification. Live analysis sends the sub
 
 ## Interpretation limits
 
-A matching quote establishes where the text came from. Keyword rules can miss paraphrases, select the first repeated phrase, or attach a negation to the wrong item in a complex clause. Website readiness counts seven decisions plus applicable industry decisions. Open Decision breakdown to see which are settled. Each nonblank Client reply linked to a tracked decision settles it, and clearing the reply restores its original status. Extra follow-ups such as browser support do not affect the percentage. The score measures coverage, not the quality of the replies. The fixtures measure known cases and do not establish accuracy on arbitrary client messages. Read the surrounding text before quoting or sending the brief.
+A matching quote establishes where the text came from. Keyword rules can miss paraphrases, select the first repeated phrase, or attach a negation to the wrong item in a complex clause. Website readiness counts seven decisions plus applicable industry decisions. Open Decision breakdown to see which are settled. Confirming a client reply settles its linked decision. Reopening the question restores the previous status. Extra follow-ups such as browser support do not affect the percentage. The score measures coverage, not the quality of the replies. The fixtures measure known cases and do not establish accuracy on arbitrary client messages. Read the surrounding text before quoting or sending the brief.

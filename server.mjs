@@ -1,3 +1,4 @@
+import rules from "./domains.json" with {type:"json"};
 import { isIP } from "node:net";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -68,12 +69,14 @@ const instructions = [
   "Choose the closest iconKey, or general. For lucideIcon use a short public Lucide icon slug, never client text, personal details or a URL. Use an empty string if unsure.",
   "Write a one-sentence project summary in everyday language using only the confirmed scope.",
   "The dashboard displays findings, pages and suggestions as bullets. Use short, plain labels and phrase-length descriptions for those fields. Write each follow-up question and deadline prompt in plain conversational language, without Markdown, numbering, or bullet symbols.",
-  "List up to 10 website pages, app screens, or other project sections. Mark requested only when the client explicitly asks for that page or screen. You may suggest a page layout for confirmed features using suggested. Give one short detail and a verbatim quote supporting the content for each entry. Never present new features as pages.",
+  "List up to 10 website pages, app screens, or other project sections. Mark explicitly requested content sections, forms and downloads as requested even when the word page is absent. Cite each requested item separately. An inferred separate page, navigation layout or extra functionality is suggested. You may suggest a page layout for confirmed features using suggested. Give one short detail and a verbatim quote supporting the content for each entry. Never present new features as pages.",
   "Classify the deadline separately. Clear requires an explicit, unambiguous date or anchored deadline in the request. If the client says ASAP, soon, or gives an ambiguous or conditional target, use unclear. If there is no timing request, use not_provided. Use the verbatim date or time phrase as the quote when present. Provide a short question to confirm the date when it is not clear, otherwise return an empty prompt.",
   "Extract up to 24 atomic project requirements or constraints. For each finding, include a short label that accurately restates the source and the shortest exact contiguous quote that supports it.",
   "Use confirmed only for explicit, unambiguous scope or constraints; preserve exclusions, negation, qualifications and conditional wording in the quote. Use excluded for explicit out-of-scope items. Use unclear for vague, conflicting, tentative, or conditional requests.",
   "Do not mark conflicting requirements as confirmed, and never label a suggestion or an assumption as a finding. Review every label against its quoted text before returning it.",
-  "Return up to 8 prioritized questions for decisions still needed before quoting. Use a short decision label and one specific question per item. In context, briefly explain the choices or why the question matters. Do not repeat the deadline question here or ask about decisions already made. If final acceptance is unclear, include a question about what the finished project should include or do for the client to approve it.",
+  "Separate the concrete project from subjective language. Confirm the project itself (e.g. Coaching institute website). Never confirm clean, modern, simple or a brand comparison as deliverables. Group the exact style phrase with its comparison in one unclear finding. Future ideas are not current requirements.",
+  "Prioritize client-specific workflow questions, especially conflicts between personal data access and excluded login, then lead collection, uploads and publishing. Ask how a student can securely check only their own marks without login if relevant. Avoid generic platform checks and unrelated learning-management features.",
+  "Return up to 7 prioritized questions for decisions still needed before quoting. Use a short decision label and one specific question per item. In context, briefly explain the choices or why the question matters. Do not repeat the deadline question here or ask about decisions already made.",
   "Return up to 5 relevant optional ideas with short feature names and plain-language descriptions. These are new proposals for client approval and must not duplicate or contradict requested or excluded scope.",
   "Return up to 4 important technical decisions that affect implementation of the confirmed features. Describe each in simple, conditional language. Do not present an implementation choice as decided or add it to the scope. If none are useful, return an empty list.",
   "If the input is empty of project details, return no invented findings. Ask the shortest useful scoping question.",
@@ -132,7 +135,57 @@ function excludedSpan(source,span) {
   const start = Math.min(span.start,span.start-prefix.length+match.index), end=span.end+suffix.length;
   return {start,end,quote:source.slice(start,end)};
 }
-const vagueScope = /\b(?:modern|simple|clean|nice|best|basic|mast|achha|like\s+(?:uber|zomato)|etc\b\.?)(?!\w)/gi;
+const vagueScope = /\b(?:clean|modern|nice|best|mast|achha)(?:(?:\s*,\s*|\s+(?:and\s+)?)(?:clean|modern|nice|best|mast|achha))*\b|\b(?:simple|basic)\b|\betc\b\.?/gi;
+const benchmark = /\b(?:[Ll]ike|[Ss]imilar to)\s+(?:[A-Z][\p{L}\d&-]*(?:\.[\p{L}\d-]+)*(?:\s+[A-Z][\p{L}\d&-]*){0,2}|uber|zomato)\b/gu;
+const styleOnly = /^(?:(?:a|an|the|website|site|app|ui|visual|style|and|design|look|feel|reference|benchmark|layout|interface|aesthetic|inspired)\b[\s,./-]*)*$/i;
+const styleWords = /\b(?:clean|modern|simple|basic|nice|best|like|similar to)\b/i;
+
+function vagueFindings(source) {
+  const spans = [];
+  for (const match of source.matchAll(vagueScope)) {
+    const label = /^(simple|basic)$/i.test(match[0]) ? "Unclear scope simplicity" :
+      /^etc/i.test(match[0]) ? "Unspecified additional work" : "Unclear visual style";
+    spans.push({start:match.index, end:match.index + match[0].length, label});
+  }
+  for (const match of source.matchAll(benchmark)) {
+    if (/\b(?:would|we’d|i’d|i'd|we'd)\s+$/i.test(source.slice(0,match.index))) continue;
+    const previous = spans.findLast(span => span.end <= match.index);
+    const end = match.index + match[0].length;
+    if (previous && /^\s*(?:(?:website|site|app|design|look|style)\s+)*$/i.test(source.slice(previous.end, match.index))) {
+      previous.end = end;
+      previous.label = "Unclear visual style and reference";
+    } else {
+      spans.push({start:match.index, end, label:"Unclear design reference"});
+    }
+  }
+  return spans.map(span => ({...span, kind:"unclear", quote:source.slice(span.start,span.end)}));
+}
+
+// Keep a concrete object such as "booking form" when a modifier is vague.
+function concreteLabel(label) {
+  return label.replace(/\b(?:like|similar to)\s+.+$/i, "")
+    .replace(/\b(?:clean|modern|simple|basic|nice|best)\b[,\s]*/gi,"")
+    .replace(/^(?:and|a|an|the)\s+/i,"").trim();
+}
+
+function requestedSections(source) {
+  const sections = [];
+  for (const section of rules.websiteSections) {
+    const pattern = new RegExp("\\b(?:" + section.terms.join("|") + ")\\b","gi");
+    for (const match of source.matchAll(pattern)) {
+      const start = match.index, end = start + match[0].length;
+      const prefix = source.slice(0,start).split(/[.!?;\n]/).pop();
+      if (!/\b(?:put|need|want|include|add|show|list|display|download|upload|with|sections?|pages?|provide|have)\b/i.test(prefix)) continue;
+      if (/\b(?:maybe|later|optional|eventually|consider|like|similar to)\b/i.test(prefix)) continue;
+      const span = {quote:match[0],start,end};
+      if (excludedSpan(source,span) || /^\s+(?:later|optional|is optional|not needed)\b/i.test(source.slice(end))) continue;
+      sections.push({...span, name:section.name, terms:section.terms});
+      break;
+    }
+  }
+  return sections;
+}
+
 const concreteTime = /\b(?:\d{1,4}[-/.]\d{1,2}(?:[-/.]\d{1,4})?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|(?:\d+|one|two|three|four|six|ten)\s*(?:days?|weeks?|months?|din|hafte)|by\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day|q[1-4])\b/i;
 function topicOverlap(a,b) {
   const topics = text => text.toLowerCase().replace(/\b(stripe|razorpay|paypal|payments?|gateway|upi)\b/g,"payment")
@@ -152,6 +205,7 @@ export function verifyAnalysis(result, requestText) {
   }
 
   const findings = [];
+  const vague = vagueFindings(requestText);
   const seen = new Set();
 
   for (const item of result.findings.slice(0, 24)) {
@@ -164,6 +218,25 @@ export function verifyAnalysis(result, requestText) {
       verificationReport.reclassifiedFindings.push({label, from:kind, to:"excluded", quote:correction.quote});
       span = correction; kind = "excluded"; label = span.quote;
     }
+    const overlap = vague.filter(v => v.start < span.end && v.end > span.start);
+
+    if (kind !== "excluded" && (overlap.length || styleWords.test(label))) {
+      const concrete = concreteLabel(label);
+      const remaining = concreteLabel(span.quote);
+      const styling = styleOnly.test(concrete) || !remaining ||
+        overlap.some(v => v.start <= span.start && v.end >= span.end);
+      if (kind === "confirmed" && (styling || label !== concrete)) {
+        verificationReport.reclassifiedFindings.push({label, from:kind, to:"unclear", quote:span.quote});
+        if (styling) {
+          if (overlap.length) continue;
+          kind = "unclear";
+          label = "Unclear visual style";
+        } else {
+          label = concrete;
+        }
+      }
+      if (kind === "unclear" && overlap.length && (styling || /style|aesthetic|design|reference|simplicity/i.test(label))) continue;
+    }
     const {start, end, quote} = span;
     const key = JSON.stringify([kind, label.toLowerCase(), start, quote.length]);
     if (seen.has(key)) { verificationReport.discardedFindings++; continue; }
@@ -171,8 +244,20 @@ export function verifyAnalysis(result, requestText) {
     findings.push({ kind, label, quote, start, end });
   }
 
+  // If the model bundled the entire project into a design comparison, recover
+  // the concrete request only when the client names both the business and site.
+  const site = /\b(?:we|i) (?:run|own|operate) (?:an? )?([\p{L}\d -]{2,60}?) and (?:we |i )?(?:need|want) (?:an? )?(?:(?:clean|modern|simple)[, ]+)*website\b/iu.exec(requestText);
+  if (site && !findings.some(f => f.kind === "confirmed" && /\bwebsite\b/i.test(f.label))) {
+    const name = site[1].trim();
+    const span = matchQuote(requestText,site[0]);
+    if (!excludedSpan(requestText,span)) {
+      findings.unshift({kind:"confirmed", label:name[0].toUpperCase() + name.slice(1) + " website", ...span});
+    }
+  }
+
   const pages = [];
   const seenPages = new Set();
+  const sections = /web/i.test(result.projectType) || /\bwebsite\b/i.test(requestText) ? requestedSections(requestText) : [];
   for (const item of (Array.isArray(result.pages) ? result.pages : []).slice(0, 10)) {
     const name = clean(item?.name, 150);
     const detail = clean(item?.detail, 300);
@@ -183,14 +268,22 @@ export function verifyAnalysis(result, requestText) {
     if (!name || !detail || !span || seenPages.has(key) || excludedSpan(requestText, span)) {
       verificationReport.discardedPages++; continue;
     }
+    const section = sections.find(s => s.start < span.end && s.end > span.start &&
+      s.terms.some(term => key.includes(term)));
+    const context = requestText.slice(0,span.end).split(/[.!?;\n]/).pop();
+    const tentative = /\b(?:maybe|later|optional|eventually|consider)\b/i.test(context);
+    const explicitPage = !tentative && topicOverlap(name,span.quote) &&
+      (/\b(?:pages?|sections?|screens?)\b/i.test(span.quote) ||
+       /\b(?:pages|sections|screens)\s*[:\-]/i.test(context));
     seenPages.add(key);
-    pages.push({ name, detail, ...span, kind });
+    const status = tentative ? "suggested" : section || explicitPage ? "requested" : kind;
+    pages.push({ name, detail, ...span, kind:status });
   }
-  for (const match of requestText.matchAll(vagueScope)) {
-    const start = match.index, end = start + match[0].length;
-    if (!findings.some(f => f.kind === "unclear" && f.start <= start && f.end >= end))
-      findings.push({kind:"unclear", label:match[0], quote:match[0], start, end});
+  for (const {name,terms,start,end,quote} of sections) {
+    if (pages.some(page => page.kind === "requested" && terms.some(term => page.name.toLowerCase().includes(term)))) continue;
+    pages.push({name, detail:quote, kind:"requested", start, end, quote});
   }
+  findings.push(...vague);
 
   const rawDeadline = result.deadline;
   const dateQuote = typeof rawDeadline?.quote === "string" ? rawDeadline.quote : "";

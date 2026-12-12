@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {once} from "node:events";
 import fixtures from "./fixtures.json" with {type:"json"};
 import {verifyAnalysis, applyDomainRules, createBriefServer} from "../server.mjs";
-import {readinessWithAnswers, maskPII, composeBrief,validEntry} from "../shared.mjs";
+import {allQuestions, readinessWithAnswers, maskPII, composeBrief,validEntry} from "../shared.mjs";
 
 const metrics={claims:0,backed:0,negated:0,vague:0,leaked:0};
 function payload(){
@@ -89,5 +89,75 @@ test("website decisions distinguish requested work, proposed pages and client re
   assert.equal(readinessWithAnswers(analysis, answers).percentage, 29);
   assert.match(composeBrief(analysis, answers, []), /29%/);
   assert.equal(readinessWithAnswers(analysis, []).percentage, 14);
+  const pageReplies = analysis.questions.map(q => q.id === "pages" ? "One page with a trainer section" : "");
+  const brief = composeBrief(analysis, pageReplies, []);
+  assert.match(brief, /Client reply — One page with a trainer section/);
+  assert.doesNotMatch(brief, /Pages\/sections — To be confirmed/);
+  assert.doesNotMatch(brief, /\[ \] One page with a trainer section/);
+  assert.match(composeBrief(analysis, [], []), /Pages\/sections — To be confirmed/);
   assert.equal(applyDomainRules(input, request, "Healthcare").readinessBreakdown.totalCount, 12);
+});
+
+test("blockers precede tailored questions and long lists stay in Scope", () => {
+  const request = "A coaching website. Put courses, faculty details and a lead form on it. No login and no payments. Students check marks and download batch notes. Maybe later add recorded classes. ASAP. Keep cost reasonable.";
+  const input = payload();
+  input.industry = "Education";
+  input.deadline = {status:"unclear",quote:"ASAP",prompt:"Which date?"};
+  input.questions = [
+    "What visual examples do you prefer?", "What should go on the homepage?",
+    "Who supplies the copy?", "Which fields go on the lead form?",
+    "Who uploads the marks and batch notes?", "Which browsers need support?",
+    "How can students check marks without login?"
+  ].map(prompt => ({label:prompt,prompt,context:""}));
+  const a = applyDomainRules(verifyAnalysis(input,request),request);
+  assert.deepEqual(a.questions.slice(0,2).map(q=>q.id),["deadline","budget"]);
+  assert.match(a.questions[2].prompt,/marks without login/);
+  assert.match(a.questions[3].prompt,/lead form/);
+  assert.match(a.questions[4].prompt,/uploads/);
+  assert.equal(a.questions.length,7);
+  assert.equal(a.questions.filter(q=>q.priority==="high").length,5);
+  assert(!a.questions.some(q=>/certificate|browser|assessment/i.test(q.prompt)));
+  assert.equal(a.readinessBreakdown.totalCount,7);
+  assert.equal(a.readinessBreakdown.decisions.find(d=>d.id==="pages").status,"settled");
+  assert.equal(a.pages.filter(p=>p.kind==="requested").length,4);
+  const answers = allQuestions(a).map(q=>q.id==="hosting" ? "Client hosts it" : "");
+  const brief = composeBrief(a,answers,[]);
+  assert.match(brief,/Client hosts it/);
+  assert(!brief.includes("## Scope conflicts"));
+  assert.equal(brief.split("## Open questions\n")[1].split("\n\n")[0].split("\n").length,7);
+  assert.match(composeBrief({...a,conflicts:[{message:"Check access"}]},[],[]),/## Scope conflicts\n- Check access/);
+});
+
+test("no-login marks lookup survives model omissions and comes before generic checks", () => {
+  const request = "Build a website to check test marks without login.";
+  const a = applyDomainRules(verifyAnalysis(payload(),request),request);
+  assert.match(a.questions[2].prompt,/without a login.*marks/i);
+  assert.deepEqual(a.questions.slice(3,6).map(q=>q.id),["content","acceptance","hosting"]);
+});
+
+test("grounded style phrases are grouped while concrete scope stays confirmed", () => {
+  const request = "We run a coaching institute and need a clean, modern website like PhysicsWallah. Keep it simple. Add a simple contact form.";
+  const input = payload();
+  input.findings = [
+    {kind:"confirmed",label:"Clean, modern website design",quote:"clean, modern website like PhysicsWallah"},
+    finding("modern","unclear"), finding("simple"), finding("simple contact form")
+  ];
+  const a = verifyAnalysis(input,request);
+  assert.deepEqual(a.findings.filter(f=>f.kind==="confirmed").map(f=>f.label),["Coaching institute website","contact form"]);
+  const unclear = a.findings.filter(f=>f.kind==="unclear");
+  assert.deepEqual(unclear.map(f=>f.quote),["clean, modern website like PhysicsWallah","simple","simple"]);
+  for (const f of unclear) {
+    assert.notEqual(f.quote,f.label);
+    assert.equal(request.slice(f.start,f.end),f.quote);
+  }
+  const other = verifyAnalysis(payload(),"I would like Courses. Make it similar to Acme Academy.");
+  assert.deepEqual(other.findings.map(f=>f.quote),["similar to Acme Academy"]);
+});
+
+test("explicit sections are requested while optional layouts stay suggestions", () => {
+  const request = "Show courses and faculty details. Maybe later add a gallery page. No lead form.";
+  const input = payload();
+  input.pages = ["courses","faculty details","gallery page","lead form"].map(quote=>({name:quote,quote,kind:"suggested",detail:quote}));
+  const a = verifyAnalysis(input,request);
+  assert.deepEqual(a.pages.map(p=>p.kind),["requested","requested","suggested"]);
 });

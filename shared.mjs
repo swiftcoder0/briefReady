@@ -14,16 +14,96 @@ function summarizeDecisions(decisions) {
 }
 
 export function readinessWithAnswers(analysis, answers) {
-  const answered = new Set(analysis.questions.filter((q, index) => answers[index]?.trim()).map(q => q.id));
+  const answered = new Set(allQuestions(analysis).filter((q, index) => answers[index]?.trim()).map(q => q.id));
   const decisions = analysis.readinessBreakdown.decisions.map(item =>
     answered.has(item.id) ? { ...item, status: "settled" } : item
   );
   return summarizeDecisions(decisions);
 }
 
+export function allQuestions(analysis) {
+  return analysis.questions.concat(analysis.scopeQuestions || []);
+}
+
+const noLogin = /\b(?:no|without|skip|exclude|don['’]t (?:add|need|want))\s+(?:a\s+)?(?:student\s+)?log[ -]?in\b/i;
+const noPayment = /\b(?:no|without|skip|exclude|don['’]t (?:add|need|want))\s+(?:online\s+)?payments?\b/i;
+const marks = /\b(?:marks|test scores?|exam results?)\b/i;
+function isMarksLookup(question) {
+  const wording = question.label + " " + question.prompt;
+  return marks.test(wording) && /\b(?:check|view|see|access|lookup|look up|retrieve|verify|identify|privacy|securely)\b/i.test(wording)
+    && !/\b(?:upload|update|publish|import|enter)\b.*\b(?:marks|scores|results)\b/i.test(question.prompt);
+}
+const deadlineQuestion = /deadline|target date|launch date|go live|when.*(?:launch|deliver|ready)|kab tak/i;
+
+function rankQuestions(analysis, request, templates) {
+  const pending = new Map(templates.map(q => [q.id,q]));
+  const specific = [];
+  const asksForMarks = marks.test(request) && noLogin.test(request);
+  const ai = analysis.questions;
+  if (asksForMarks) {
+    const lookup = ai.find(q => isMarksLookup(q) && /log[ -]?in|sign[ -]?in/i.test(q.prompt));
+    specific.push(lookup ? {...lookup, workflow:true} : {
+      workflow:true,
+      label:"Private marks lookup",
+      prompt:"Without a login, how should each student verify their identity and see only their own marks?",
+      context:"A student’s results should stay private."
+    });
+  }
+  for (const question of ai) {
+    const wording = question.label + " " + question.prompt;
+    if (asksForMarks && isMarksLookup(question)) continue;
+    const workflow = /\b(?:conflict|lookup|lead|uploads?|downloads?|forms?|workflow|booking|appointments?|access|privacy|marks?)\b/i.test(wording);
+    let id;
+    if (deadlineQuestion.test(wording) && !workflow) id = "deadline";
+    else if (/\b(?:budget|cost range|price range|spending limit|bajat)\b/i.test(wording)) id = "budget";
+    else if (!workflow) {
+      const slot = rules.domains.General.find(s => mentions(question.label,s.matchKeywords));
+      id = slot?.id;
+      if (/acceptance|final delivery|definition of done|before approving|finished (?:site|project)/i.test(wording)) id = "acceptance";
+      if (/content owner|who (?:will |should )?(?:provide|supply|write)/i.test(wording)) id = "content";
+      if (/hosting|domain name|deployment/i.test(wording)) id = "hosting";
+    }
+    if (id) {
+      const template = pending.get(id);
+      if (!template) continue;
+      const tailored = {...template, prompt:question.prompt, context:question.context || template.context};
+      if (id === "deadline" || id === "budget") {
+        pending.set(id, tailored);
+      } else {
+        pending.delete(id);
+        specific.push(tailored);
+      }
+      continue;
+    }
+    if (/browsers?|certificat|assessment|enrol(?:l)?ment/i.test(wording) &&
+        !/browser|certificat|assessment|enrol(?:l)?ment/i.test(request)) continue;
+    const match = templates.find(t => t.label.toLowerCase() === question.label.toLowerCase());
+    if (match) pending.delete(match.id);
+    specific.push({...question, id:match?.id, workflow});
+  }
+  // Never lose a source-specific question because a generic slot shares a word.
+  const blockers = ["deadline","budget"].map(id => pending.get(id)).filter(Boolean);
+  specific.sort((a,b) => Number(Boolean(b.workflow)) - Number(Boolean(a.workflow)));
+  const other = [...pending.values()].filter(q => !blockers.includes(q));
+  other.sort((a,b) => Number(b.priority === "high") - Number(a.priority === "high"));
+  const questions = [], scopeQuestions = [];
+  const seen = new Set();
+  for (const q of [...blockers, ...specific, ...other]) {
+    const key = q.prompt.toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const {workflow, scopeOnly, ...item} = q;
+    if (scopeOnly || questions.length >= 7) scopeQuestions.push(item);
+    else questions.push(item);
+  }
+  const highCount = Math.min(5, Math.max(4, questions.length - 2));
+  questions.forEach((q,i) => { q.priority = i < highCount ? "high" : "medium"; });
+  return {questions, scopeQuestions};
+}
+
 export function applyDomainRules(analysis, request, override = "", type = "") {
   const industry = override || analysis.industry;
-  const aliases = {Healthcare:/health|clinic|hospital|medical|dental/i, Education:/educat|school|learning|course/i,
+  const aliases = {Healthcare:/health|clinic|hospital|medical|dental/i, Education:/educat|school|learning|course|coaching/i,
     "E-commerce":/commerce|retail|store|shop/i};
   const active = Object.keys(aliases).find(key => aliases[key].test(industry)) ||
     (!override && type === "E-commerce" ? "E-commerce" : "General");
@@ -32,21 +112,27 @@ export function applyDomainRules(analysis, request, override = "", type = "") {
   const project = type || analysis.projectType;
   if (Object.hasOwn(rules.projectTypes,project)) groups.push([project,rules.projectTypes[project]]);
   const slots = groups.flatMap(([domain,items])=>items.map(slot=>({...slot,domain})));
-  const questions = [], missing = [], decisions = [];
+  const templates = [], missing = [], decisions = [];
+  const publicSite = project === "Website" && (noLogin.test(request) || noPayment.test(request));
   for (const slot of slots) {
     const matches = analysis.findings.filter(f=>mentions(f.quote,slot.matchKeywords));
     const seen = mentions(request,slot.matchKeywords) || matches.length > 0;
+    if (publicSite && slot.domain === "Education") {
+      const current = request.split(/[.!?;\n]/).some(part => mentions(part,slot.matchKeywords) &&
+        !/\b(?:maybe|later|future|eventually|phase 2)\b/i.test(part));
+      if (!current) continue;
+    }
     let settled = slot.id === "deadline" ? analysis.deadline.status === "clear" :
       (seen && !matches.some(f=>f.kind==="unclear") &&
        !request.split(/[.!;\n]/).some(part=>mentions(part,slot.matchKeywords) && /\?|to be confirmed|\btbd\b|undecided|pata nahi/i.test(part)));
+    if (slot.id === "budget" && /\b(?:reasonable|affordable|low|cheap|flexible|tbd)\b/i.test(request) &&
+        !/(?:[$₹€£]\s*\d|\b(?:budget|cost|price|rs\.?|inr|usd)\D{0,18}\d)/i.test(request)) settled = false;
     if (slot.id === "features") {
       settled = analysis.findings.some(f => f.kind === "confirmed" &&
         !/^(?:(?:a|an|the|modern|new) )?(?:\w+ )?(?:website|site|web site)$/i.test(f.quote.trim()) &&
         !mentions(f.quote, rules.domains.General.flatMap(rule => rule.matchKeywords)));
     }
-    if (slot.id === "pages" && !seen) {
-      settled = analysis.pages.some(page => page.kind === "requested");
-    }
+    if (slot.id === "pages" && analysis.pages.some(page => page.kind === "requested")) settled = true;
     const mentioned = seen || (slot.id === "deadline" && analysis.deadline.status !== "not_provided");
     const status = settled ? "settled" : mentioned ? "unclear" : "missing";
     if (!slot.followUpOnly) decisions.push({id:slot.id, label:slot.label, status});
@@ -55,27 +141,14 @@ export function applyDomainRules(analysis, request, override = "", type = "") {
       const {id,label,priority,domain,reason} = slot;
       missing.push({id,label,domain,priority,reason});
     }
-    questions.push({id:slot.id,label:slot.label,priority:slot.priority,
+    templates.push({id:slot.id,label:slot.label,priority:slot.priority,
+      scopeOnly:slot.followUpOnly || (slot.followUpUnlessMentioned && !seen),
       prompt:slot.id === "deadline" && analysis.deadline.prompt || slot.defaultQuestion,context:slot.reason});
   }
-  const prompts = new Set(questions.map(q=>q.prompt.toLowerCase().trim()));
-  for (const question of analysis.questions) {
-    const wording = question.label + " " + question.prompt;
-    const slot = slots.find(s=>s.id==="deadline" ?
-      /deadline|target date|launch date|go live|when.*(?:launch|deliver|ready)|kab tak/i.test(wording) :
-      mentions(wording,s.matchKeywords));
-    if (slot) {
-      const existing = questions.find(q=>q.id===slot.id);
-      if (existing && slot.id!=="deadline") Object.assign(existing,{prompt:question.prompt,context:question.context || existing.context});
-      continue;
-    }
-    const key = question.prompt.toLowerCase().trim();
-    if (!prompts.has(key)) {questions.push({...question,priority:"medium"});prompts.add(key);}
-  }
-  questions.sort((a,b)=>Number(b.priority==="high")-Number(a.priority==="high"));
+  const {questions, scopeQuestions} = rankQuestions(analysis, request, templates);
   const readinessBreakdown = summarizeDecisions(decisions);
   const {settledCount,totalCount,percentage,label} = readinessBreakdown;
-  return {...analysis,industry,missing,readinessBreakdown,clarityScore:{settledCount,totalCount,percentage,label},questions,
+  return {...analysis,industry,missing,readinessBreakdown,clarityScore:{settledCount,totalCount,percentage,label},questions,scopeQuestions,
     conflicts:analysis.verificationReport?.conflicts || []};
 }
 
@@ -108,6 +181,7 @@ export function validEntry(entry) {
       !arr(a.pages,p=>fields(p,["name","detail","quote"])&&["requested","suggested"].includes(p.kind)) ||
       !arr(a.questions,q=>fields(q,["label","prompt"])) || !arr(a.suggestions,str) ||
       !arr(a.technicalDecisions,t=>fields(t,["label","detail"]))) return false;
+  if (a.scopeQuestions && !arr(a.scopeQuestions,q=>fields(q,["label","prompt"]))) return false;
   if (a.readinessBreakdown && !arr(a.readinessBreakdown.decisions, item =>
     fields(item, ["id","label"]) && ["settled","unclear","missing"].includes(item.status))) return false;
   if (!a.clarityScore) return true;
@@ -128,11 +202,15 @@ export function composeBrief(analysis, answers, approvals) {
     ? ["- **Deadline** — " + analysis.deadline.quote]
     : [];
   const openQuestions = [];
-  for (const [index, question] of analysis.questions.entries()) {
+  const answersById = new Map();
+  for (const [index, question] of allQuestions(analysis).entries()) {
     const answer = (answers[index] || "").trim();
+    if (!answer && index >= analysis.questions.length) continue;
     decisions.push("- **" + question.label + "** — " + (answer || "To be confirmed"));
     if (!answer) openQuestions.push("- " + question.prompt);
+    else if (question.id) answersById.set(question.id, answer);
   }
+  const missing = (analysis.missing || []).filter(item => !answersById.has(item.id));
   const evidence = analysis.findings.map(({ label, quote, kind }) =>
     "- **" + ({confirmed:"Client wants",excluded:"Leave out",unclear:"Unclear"})[kind] + " · " + label + "** — “" + quote.replace(/\r?\n/g, "\n  ") + "”");
   return [
@@ -146,11 +224,13 @@ export function composeBrief(analysis, answers, approvals) {
     ...(deliverables.length ? deliverables.map((item) => "- [ ] " + item) : ["To be confirmed."]),
     "",
     "## Pages and sections",
+    ...(answersById.has("pages") ? ["Client reply — " + answersById.get("pages")] : []),
+    ...(!analysis.pages.length && !answersById.has("pages") ? ["To be confirmed."] : []),
     ...analysis.pages.map(p=>"- " + p.name + " (" + (p.kind==="requested"?"requested":"proposed layout") + ") — " + p.detail + " · “" + p.quote + "”"),
-    "", "## Technical decisions", ...analysis.technicalDecisions.map(d=>"- "+d.label+" — "+d.detail),
-    "", "## Missing details", ...(analysis.missing || []).map(m=>"- "+m.label+" — "+m.reason),
+    ...(analysis.technicalDecisions.length ? ["", "## Technical decisions", ...analysis.technicalDecisions.map(d=>"- "+d.label+" — "+d.detail)] : []),
+    ...(missing.length ? ["", "## Missing details", ...missing.map(m=>"- "+m.label+" — To be confirmed")] : []),
     "", "## Readiness", score?.label + " · " + score?.percentage + "% of decision slots covered",
-    "", "## Scope conflicts", ...(analysis.conflicts || []).map(c=>"- "+c.message),
+    ...(analysis.conflicts?.length ? ["", "## Scope conflicts", ...analysis.conflicts.map(c=>"- "+c.message)] : []),
     "", "## Exclusions",
     ...(exclusions.length ? exclusions : ["None stated."]),
     "",
@@ -160,7 +240,7 @@ export function composeBrief(analysis, answers, approvals) {
     "## Open questions",
     ...(openQuestions.length ? openQuestions : ["No outstanding follow-up questions."]),
     "",
-    "## Source evidence",
+    "## Source evidence from the original request",
     ...(evidence.length ? evidence : ["No findings with source evidence."]),
     "",
   ].join("\n");
