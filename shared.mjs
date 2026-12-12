@@ -137,3 +137,9 @@ export function composeBrief(analysis, answers, approvals) {
     "",
   ].join("\n");
 }
+
+export function validIconSlug(value) {
+  return typeof value === "string" && value.length <= 64 &&
+    /^[a-z0-9-]+$/.test(value) && value.trim() === value &&
+    !value.startsWith("-") && !value.endsWith("-") && !value.includes("--");
+}

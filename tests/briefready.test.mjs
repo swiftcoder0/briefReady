@@ -7,7 +7,7 @@ import {maskPII, composeBrief,validEntry} from "../shared.mjs";
 
 const metrics={claims:0,backed:0,negated:0,vague:0,leaked:0};
 function payload(){
-  return {title:"Client project",summary:"Requirements",industry:"General",projectType:"Website",
+  return {iconKey:"general",title:"Client project",summary:"Requirements",industry:"General",projectType:"Website",
     pages:[],deadline:{status:"not_provided",quote:"",prompt:""},findings:[],questions:[],
     suggestions:[{label:"Optional notification system",description:"Discuss notifications"}],technicalDecisions:[]};
 }

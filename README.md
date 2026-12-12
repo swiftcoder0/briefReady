@@ -27,7 +27,7 @@ Live analysis sends the request to the selected external service. The optional m
 
 ## Review and export
 
-Click a finding or page to see its source wording. Review Missing details and the readiness score, then use Copy questions to ask the client about unresolved decisions. Enter replies under Add client replies. Record approval for optional suggestions before including them as deliverables. Open project brief to edit, copy or download the Markdown. Proposed page layouts are identified separately within the pages section.
+Click a finding or page to see its source wording. Review Missing details and the readiness score, then use Questions → Copy unanswered questions to ask the client about unresolved decisions. Open Questions and enter each answer in its Client reply field. Record approval for optional suggestions before including them as deliverables. Open project brief to edit, copy or download the Markdown. Proposed page layouts are identified separately within the pages section.
 
 ## Architecture and deployment
 
@@ -37,7 +37,15 @@ Vanilla HTML, CSS and browser JavaScript serve a small, single-user workflow. Na
 - `server.mjs` handles static assets, provider requests, schema validation, quote offsets, negation, deadlines, conflicts and rate limiting.
 - `domains.json` defines decision slots for General, Healthcare, E-commerce and Education plus project-type modifiers. `shared.mjs` applies these rules and handles masking, history validation and Markdown generation.
 
-For a Node host such as Render, Railway or Fly, use `npm start` as the start command and configure the provider key as a host secret. Set `PORT` to the assigned port. With PORT set, the default bind address is 0.0.0.0. Use `HOST=127.0.0.1` to keep a custom local port private. Without either variable, the default is 127.0.0.1:3000. Serve the UI and API from the same origin and preserve the public Host header when proxying. The API allows 15 requests per minute per socket peer IP per process. Visitors behind one reverse proxy can share that limit. Public deployments have no built-in user authentication.
+## Deploy to Production
+
+On Render, Railway, Fly.io or a VPS, use Node 22.17 or later, start command `node server.mjs`, and health check `GET /api/health`. Configure a provider key as a host secret for live analysis. Demos and health checks work without credentials. See [.env.example](.env.example).
+
+The default listener is 127.0.0.1:3000. Setting `PORT` uses the assigned port and defaults to 0.0.0.0. Set `HOST=127.0.0.1` to keep a custom local port private.
+
+For HTTPS behind a reverse proxy, restrict direct backend access, configure the proxy to overwrite `X-Forwarded-Host` and `X-Forwarded-Proto` with the public authority and scheme, and set `TRUST_PROXY=1`. Forwarded headers are ignored by default. Origin comparisons include scheme and port. To allow an additional frontend origin, set `ALLOWED_ORIGINS` to a comma-separated list of exact origins. The analysis endpoint handles browser preflight for JSON POST requests.
+
+The analysis endpoint allows 15 requests per minute per IP per process. With `TRUST_PROXY=1`, configure the trusted ingress to overwrite incoming `X-Forwarded-For` with a chain beginning with the actual client IP. The server uses the first entry, falling back to the socket peer if that entry is absent or invalid. With proxy trust disabled it always uses the socket peer. Public deployments have no built-in user authentication.
 
 ## Verification
 
@@ -48,9 +56,23 @@ node --check shared.mjs
 npm test
 ```
 
-The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. The measured run on 11 December 2026 passed 54/54. It found matching source offsets for 10/10 confirmed fixture claims, zero negated fixture items wrongly confirmed, zero vague fixture deadlines marked clear and zero unapproved fixture suggestions in the deliverables checklist.
+The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. The 12 December 2026 run passed 66/66 tests, including the fixture suite and the proxy rate-limit test.
 
 To test actual generation with your configured key, run `node tests/live-smoke.mjs`. This starts a temporary local server and sends one synthetic project request to its API. Provider retries can make additional upstream calls. The smoke test is separate from npm test. The Gemini primary returned HTTP 200 during verification. Google also listed the fallback as supporting generation. OpenAI model access was not verified.
+
+## Three Tracked Improvements & Measured Metrics
+
+| Improvement | Result on deterministic fixtures |
+| --- | --- |
+| Source grounding | 10 of 10 confirmed claims had matching source offsets |
+| Negation and deadline checks | 0 negated items confirmed and 0 vague deadlines marked clear |
+| Approval before inclusion | 0 unapproved suggestions in the deliverables checklist |
+
+## Tools, Models & AI Assistance Disclosure
+
+Node 22 supplies the HTTP server, provider fetch calls and native test runner, keeping deployment free of external npm dependencies. Vanilla JavaScript handles the three views directly in the browser so the same server can deliver the UI without a frontend build step.
+
+Codex assisted with implementation and verification. Live analysis sends the submitted text to the configured Gemini or OpenAI model listed above for a structured draft. The Hospital and Clinic demos use local fixtures. Deterministic checks validate the model output before rendering.
 
 ## Interpretation limits
 

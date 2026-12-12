@@ -9,35 +9,25 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header class="app-rail">
-    <div class="rail-inner">
-      <a class="brand" href="#request" aria-label="BriefReady home">
-        <span class="brand-mark" aria-hidden="true">✓</span>
-        <span>BriefReady<small>Project assistant</small></span>
-      </a>
-      <nav class="rail-nav" aria-label="Workspace">
-        <a id="request-nav" href="#request"><span aria-hidden="true">＋</span> New brief</a>
-        <button type="button" data-panel="recent-panel"><span aria-hidden="true">◷</span> Recent briefs</button>
-        <button type="button" data-panel="templates-panel"><span aria-hidden="true">▱</span> Templates</button>
-        <a id="result-nav" href="#review" hidden><span aria-hidden="true">▤</span> Analysis</a>
-      </nav>
-      <details class="how-to">
-        <summary><span aria-hidden="true">?</span> How it works</summary>
-        <ul>
-          <li>Paste a client message</li>
-          <li>Check the project plan</li>
-          <li>Copy questions to ask your client</li>
-        </ul>
-      </details>
-    </div>
-  </header>
-
+<svg aria-hidden="true" class="icon-library" xmlns="http://www.w3.org/2000/svg"><symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V7m5 9V4"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="m9 3 1-1h4l1 3 3 1 2-1 2 4-2 2v3l2 2-2 4-3-1-2 1-1 2h-4l-1-3-2-1-3 1-2-4 2-2v-3L2 9l2-4 3 1 2-1z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7m-7 7h16"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="m16 3 5 5-12 12-6 1 1-6Zm-2 2 5 5"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol><symbol id="i-confirmed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol><symbol id="i-unclear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.3-3 4m0 3h.01"/></symbol><symbol id="i-missing" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-12 8l-6 2 2-6a9 9 0 1 1 16-4Z"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8m-8 4h6"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol></svg>
+  <header class="app-rail"><div class="rail-inner">
+    <a class="brand" href="#request"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span> BriefReady</a>
+    <button id="menu-toggle" aria-label="Toggle navigation" aria-controls="workspace-nav" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <nav class="rail-nav" id="workspace-nav" aria-label="Workspace">
+      <a id="request-nav" href="#request"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> New Brief</a>
+      <button data-panel="recent-panel"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Recent</button>
+      <button data-panel="templates-panel"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Templates</button>
+      <a id="result-nav" href="#review" hidden><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg> Analysis</a>
+      <button class="settings-link" data-panel="settings-panel"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg> Settings</button>
+    </nav>
+  </div></header>
+  <dialog id="settings-panel"><div class="panel-heading"><h2>Settings</h2><form method="dialog"><button class="text-button">Close</button></form></div><label class="privacy-option"><input id="settings-mask" type="checkbox"> Mask personal details before live analysis</label><details><summary>How it works</summary><p>Paste a request, review its scope, then copy the questions or edit the brief.</p></details></dialog>
   <dialog id="recent-panel" aria-labelledby="recent-title"><div class="panel-heading"><h2 id="recent-title">Recent briefs</h2><form method="dialog"><button class="text-button">Close</button></form></div>
     <p class="help">Your latest briefs in this browser.</p><div id="recent-list" class="panel-list"></div>
   </dialog>
   <dialog id="templates-panel" aria-labelledby="templates-title"><div class="panel-heading"><h2 id="templates-title">Templates</h2><form method="dialog"><button class="text-button">Close</button></form></div>
     <p class="help">Choose an example to open in the editor.</p>
-    <div class="panel-list"><button class="button secondary" id="load-hospital">Hospital website</button><button class="button secondary" id="load-sample">Clinic website</button></div>
+    <div class="panel-list"><button class="button secondary" id="load-hospital">Hospital website · Offline demo sample</button><button class="button secondary" id="load-sample">Clinic website · Offline demo sample</button></div>
   </dialog>
   <main class="main">
     <div id="workspace">
@@ -45,24 +35,23 @@
         <header class="intake-intro">
           <h1 id="request-title" tabindex="-1">Just paste it</h1>
         </header>
-        <form id="request-form" class="card intake-card">
-          <div class="intake-toolbar">
-            <div class="input-modes" aria-label="Input options">
-              <strong>Paste text</strong>
-            </div>
-            <fieldset id="type-options"><legend>Project type</legend><div class="type-options"><label><input type="radio" name="project-type" value="Website" checked><span>◎ Website</span></label><label><input type="radio" name="project-type" value="Mobile app"><span>▯ Mobile app</span></label><label><input type="radio" name="project-type" value="Design"><span>◈ Design</span></label><label><input type="radio" name="project-type" value="E-commerce"><span>▣ E-commerce</span></label><label><input type="radio" name="project-type" value="Custom"><span>⚙ Custom</span></label></div></fieldset>
-          </div>
-          <div class="editor-wrap">
-            <div class="message-editor">
-              <label for="message">Client message</label>
-              <textarea id="message" rows="2" required maxlength="12000" aria-describedby="request-note request-error" placeholder="Paste a message from WhatsApp or email…"></textarea>
-              <div class="message-actions">
-                <p class="help" id="message-meta" hidden><span id="word-count"></span><span id="request-note"></span></p>
-                <button class="button primary" id="analyze" type="submit" hidden>Analyse</button>
+        <form id="request-form" class="intake-card">
+          <div class="composer-frame">
+            <div class="intake-toolbar">
+              <div class="input-modes" aria-label="Input options">
+                <strong>Paste text</strong>
               </div>
+              <fieldset id="type-options"><legend class="sr-only">Project type</legend><div class="type-options"><label><input type="radio" name="project-type" value="Website" checked><span>Website</span></label><label><input type="radio" name="project-type" value="Mobile app"><span>Mobile app</span></label><label><input type="radio" name="project-type" value="Design"><span>Design</span></label><label><input type="radio" name="project-type" value="E-commerce"><span>E-commerce</span></label><label><input type="radio" name="project-type" value="Custom"><span>Custom</span></label></div></fieldset>
             </div>
+            <div class="message-editor">
+              <label class="sr-only" for="message">Client message</label>
+              <textarea id="message" rows="2" required maxlength="12000" aria-describedby="request-note request-error" placeholder="Paste a message from WhatsApp or email…"></textarea>
+              <p class="help" id="message-meta" hidden><span id="word-count"></span><span id="request-note"></span></p>
+            </div>
+          </div>
+          <button class="button primary" id="analyze" type="submit" hidden>Analyse</button>
+          <div class="editor-wrap">
             <label class="privacy-option"><input type="checkbox" id="mask-pii"> Mask emails, phone numbers, links and UPI IDs before AI analysis</label>
-            <p class="help">Live analysis sends this text to your AI provider. With masking on, the review and saved brief use placeholders.</p>
             <p id="request-error" class="error" role="alert" hidden></p>
             <p class="help" id="analysis-status" role="status"></p>
           </div>
@@ -70,142 +59,20 @@
       </section>
 
       <section id="review" class="results-screen" aria-labelledby="review-title" hidden>
-        <div class="analysis-heading">
-          <h1 id="review-title" tabindex="-1">Your project at a glance</h1>
-          <a class="button secondary" href="#request">Edit client message</a>
-        </div>
-        <div class="hero card">
-          <div class="project-art" aria-hidden="true">
-            <span class="project-emoji" id="project-icon"></span>
-          </div>
-          <section class="hero-section" aria-labelledby="source-title">
-            <h2 id="source-title"><span aria-hidden="true">💬</span> What we have</h2>
-            <blockquote id="source-message" tabindex="0" aria-label="Highlighted original client message"></blockquote>
-            <p class="sr-only" id="source-feedback" aria-live="polite"></p>
-          </section>
-          <section class="hero-section overview" aria-labelledby="overview-title">
-            <h2 id="overview-title"><span aria-hidden="true">📌</span> What we got</h2>
-            <h3 id="project-title"></h3>
-            <p id="summary" class="help"></p>
-            <ul class="overview-list">
-              <li>
-                <label for="domain-select">Domain</label>
-                <select id="domain-select">
-                  <option value="">Detect automatically</option>
-                  <option>Healthcare</option>
-                  <option>E-commerce</option>
-                  <option>Education</option>
-                  <option>General</option>
-                </select>
-              </li>
-              <li><span>Project type</span><strong id="project-meta"></strong></li>
-            </ul>
-          </section>
-        </div>
-
+        <a class="back-link" aria-label="Back to client request" href="#request"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></a>
+        <header class="review-header"><div><h1 id="review-title" tabindex="-1">Project Brief Analysis</h1><p>A clearer, complete and actionable project brief</p></div>
+          <div class="actions"><a class="button secondary" href="#request"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg> Edit</a><button id="copy-analysis" class="button secondary"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copy</button><a class="button primary" href="#preview">Open Brief <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></header>
+        <div id="copy-feedback" role="status"></div>
+        <div class="dashboard-summary">
+          <section class="score-card"><div class="score-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="score-arc" cx="60" cy="60" r="54" pathLength="100"/></svg><div><strong id="clarity"></strong><span>Brief Readiness</span></div></div><span id="clarity-label"></span></section>
+          <div class="summary-right"><section class="quote-card"><span aria-hidden="true" class="quote-symbol">“</span><div><blockquote id="source-message" tabindex="0" aria-label="Original client request"></blockquote><button id="toggle-source" class="text-button" hidden>View full request</button></div><button id="copy-source" class="icon-button" aria-label="Copy client request"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button><span id="source-feedback" class="sr-only" aria-live="polite"></span></section>
+          <div class="metrics"><button class="metric" data-open="confirmed"><svg class="icon" aria-hidden="true"><use href="#i-confirmed"/></svg><span><strong><span data-count="confirmed"></span> Confirmed</strong><small>Clearly stated in request</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button class="metric" data-open="unclear"><svg class="icon" aria-hidden="true"><use href="#i-unclear"/></svg><span><strong><span data-count="unclear"></span> Unclear</strong><small>Needs more detail</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button><button class="metric" data-open="missing"><svg class="icon" aria-hidden="true"><use href="#i-missing"/></svg><span><strong><span data-count="missing"></span> Missing</strong><small>Important but not mentioned</small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div></div></div>
+        <nav class="segment" aria-label="Analysis views"><a href="#review"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Scope</a><a href="#questions"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg> Questions</a><a href="#preview"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Brief</a></nav>
         <aside class="card audit-panel" id="conflict-banner" hidden><strong>Scope conflicts</strong><ul id="conflict-list"></ul></aside>
-        <section class="card audit-panel"><h2>Missing details</h2><label for="clarity" id="clarity-label"></label>
-          <progress id="clarity" max="100"></progress><ul id="missing-list" class="compact-list"></ul></section>
-        <div class="result-grid">
-          <div class="result-column">
-            <section class="result-box build-box" aria-labelledby="build-title">
-              <div class="box-heading">
-                <h2 id="build-title"><span class="heading-icon" aria-hidden="true">✓</span> What we have to make</h2>
-                <span class="box-count" id="build-count"></span>
-              </div>
-              <div class="box-content">
-                <div class="box-details">
-                  <ul id="build-list" class="compact-list"></ul>
-                  <details id="pages-details" class="box-more">
-                    <summary id="pages-title">Project pages</summary>
-                    <ul id="project-pages" class="compact-list"></ul>
-                  </details>
-                </div>
-                <div class="box-art" aria-hidden="true">🛠️</div>
-              </div>
-            </section>
-            <section class="result-box suggest-box" aria-labelledby="suggest-title">
-              <div class="box-heading">
-                <h2 id="suggest-title"><span class="heading-icon" aria-hidden="true">+</span> What we can suggest</h2>
-                <span class="box-count" id="suggestion-count"></span>
-              </div>
-              <div class="box-content">
-                <ul id="suggestions" class="compact-list"></ul>
-                <div class="box-art" aria-hidden="true">💡</div>
-              </div>
-            </section>
-          </div>
-          <div class="result-column">
-            <section class="result-box clarify-box" aria-labelledby="questions-title">
-              <div class="box-heading">
-                <h2 id="questions-title"><span class="heading-icon" aria-hidden="true">?</span> Questions to ask the client</h2>
-                <span class="box-count" id="question-count"></span>
-              </div>
-              <div class="box-content">
-                <div class="box-details">
-                  <div class="deadline-row">
-                    <strong>Deadline</strong>
-                    <span id="deadline-status" class="deadline-status"></span>
-                    <button id="deadline-source" class="text-button deadline-source" type="button" aria-controls="source-message" aria-pressed="false" hidden>Show wording</button>
-                    <p id="deadline-detail" class="help"></p>
-                  </div>
-                  <strong>Ask before quoting</strong><ul id="question-list" class="compact-list"></ul>
-                  <details id="secondary-questions" class="box-more"><summary>More questions</summary><ul id="secondary-list" class="compact-list"></ul></details>
-                  <p class="help" id="replies-complete" role="status" hidden>All questions answered</p>
-                  <details id="replies" class="box-more" hidden>
-                    <summary>Add client replies</summary>
-                    <div id="questions"></div>
-                  </details>
-                  <details id="wording-details" class="box-more" hidden>
-                    <summary>Unclear wording</summary>
-                    <ul id="unclear-findings" class="compact-list"></ul>
-                  </details>
-                </div>
-                <div class="box-art" aria-hidden="true">❓</div>
-              </div>
-            </section>
-            <section class="result-box exclude-box" aria-labelledby="exclude-title">
-              <div class="box-heading">
-                <h2 id="exclude-title"><span class="heading-icon" aria-hidden="true">−</span> What we should leave out</h2>
-                <span class="box-count" id="exclusion-count"></span>
-              </div>
-              <div class="box-content">
-                <ul id="exclusion-list" class="compact-list"></ul>
-                <div class="box-art" aria-hidden="true">🚫</div>
-              </div>
-            </section>
-          </div>
-        </div>
-
-        <div class="card action-card">
-          <div class="actions">
-            <div class="question-actions" id="question-actions" hidden>
-              <button class="button primary" id="copy-questions" type="button">Copy questions</button>
-            </div>
-            <a class="button secondary" href="#preview">Open project brief</a>
-          </div>
-          <p id="question-status" class="help" role="status"></p>
-          <textarea id="client-message" rows="5" aria-label="Questions to ask your client" readonly hidden></textarea>
-          <details class="extra-details" id="brief-tools">
-            <summary>Optional approvals and technical notes</summary>
-            <div id="approvals"></div>
-            <ul id="technical-decisions" class="compact-list"></ul>
-          </details>
-          <p class="help" id="evidence-notice" role="status" hidden></p>
-        </div>
-      </section>
-    </div>
-
-    <section id="preview" hidden aria-labelledby="preview-title">
-      <div class="page-intro preview-heading">
-        <div>
-          <h1 id="preview-title" tabindex="-1">Project brief</h1>
-          <p>Check the wording, then copy it into the message you’ll send your client.</p>
-        </div>
-        <a class="button secondary" href="#review">Back to analysis</a>
-      </div>
-      <div class="card preview-card">
-        <div class="field-title">
+        <section class="scope-panel card" id="scope-panel"><div class="panel-heading"><h2><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Project Scope</h2><button class="text-button" id="expand-all"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg> <span>Expand all</span></button></div><details class="scope-row" id="group-confirmed"><summary><svg class="icon" aria-hidden="true"><use href="#i-confirmed"/></svg><span class="category-name"><span class="closed-name">Confirmed Deliverables</span><span class="open-name">Confirmed deliverables</span><small>Requirements explicitly stated by the client.</small></span><span class="category-count"><span data-count="confirmed"></span> items</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></summary><div class="row-body"><div id="build-list" class="requirements"></div><details id="pages-details"><summary id="pages-title">Project pages</summary><ul id="project-pages"></ul></details><details id="brief-tools"><summary>Project details and optional approvals</summary><h3 id="project-title"></h3><p id="summary"></p><label>Domain <select id="domain-select"><option value="">Detect automatically</option><option>Healthcare</option><option>E-commerce</option><option>Education</option><option>General</option></select></label> · <span id="project-meta"></span><div id="date-metadata"><strong>Deadline</strong> <span id="deadline-status"></span> <button id="deadline-source" class="text-button">Show wording</button><p id="deadline-detail"></p></div><h3>Exclusions <small id="exclusion-count"></small></h3><ul id="exclusion-list"></ul><h3>Optional suggestions <small id="suggestion-count"></small></h3><ul id="suggestions"></ul><div id="approvals"></div><h3>Technical decisions</h3><ul id="technical-decisions"></ul></details></div></details><details class="scope-row" id="group-unclear"><summary><svg class="icon" aria-hidden="true"><use href="#i-unclear"/></svg><span class="category-name"><span class="closed-name">Unclear Items</span><span class="open-name">Unclear requirements</span><small>Requirements that need further clarification.</small></span><span class="category-count"><span data-count="unclear"></span> items</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></summary><div class="row-body"><div id="unclear-findings" class="requirements"></div></div></details><details class="scope-row" id="group-missing"><summary><svg class="icon" aria-hidden="true"><use href="#i-missing"/></svg><span class="category-name"><span class="closed-name">Missing Details</span><span class="open-name">Missing decisions</span><small>Decisions that still need the client's input.</small></span><span class="category-count"><span data-count="missing"></span> items</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></summary><div class="row-body"><div id="missing-list" class="requirements"></div><button id="more-missing" type="button" class="button secondary" aria-controls="missing-list" hidden></button></div></details><p id="evidence-notice" class="help" hidden></p></section>
+        <section id="questions-panel" class="scope-panel card" hidden><div class="panel-heading"><h2 id="questions-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg> Questions</h2><div id="question-actions"><button id="copy-questions" class="button secondary"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copy unanswered questions</button></div></div>
+          <p id="question-count" class="help"></p><ol id="questions"></ol><p id="replies-complete" hidden>All questions answered</p><p id="question-status" role="status"></p><textarea id="client-message" rows="4" readonly hidden aria-label="Questions to copy"></textarea></section>
+        <section id="preview" class="scope-panel card" hidden><h2 id="preview-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Project brief</h2>        <div class="field-title">
           <label for="draft">Brief text</label>
           <span class="help" id="draft-state" aria-live="polite"></span>
         </div>
@@ -219,8 +86,9 @@
           <button class="button secondary" id="download" type="button">Download brief (.md)</button>
           <button class="button primary" id="copy" type="button">Copy brief</button>
         </div>
-      </div>
-    </section>
+        </section>
+      </section>
+    </div>
   </main>
 </body>
 </html>

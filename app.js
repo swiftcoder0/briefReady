@@ -5,6 +5,8 @@ const hospitalDemo = {
   title: "Hospital Website",
   industry: "Healthcare",
   projectType: "Website",
+  iconKey: "hospital",
+  lucideIcon: "hospital",
   summary: "You need to build a website for a hospital where visitors can learn about the hospital, view doctors and book appointments.",
   findings: [
     { kind: "confirmed", label: "Hospital information", quote: "hospital information" },
@@ -74,7 +76,7 @@ const findingLabels = {
   unclear: "Unclear",
 };
 
-const screens = ["request", "review", "preview"];
+const screens = ["request", "review", "questions", "preview"];
 let analyzedRequest = "";
 let analyzedDomain = "";
 let analyzedType = "";
@@ -191,6 +193,8 @@ const clinicDemo = {
   title: "Clinic website",
   industry: "Healthcare",
   projectType: "Website",
+  iconKey: "hospital",
+  lucideIcon: "hospital",
   summary: "Create a clinic website where patients can book appointments.",
   findings: clinicFindings,
   pages: [
@@ -220,7 +224,7 @@ function updateRequestHint() {
   byId("word-count").textContent = (message.value.trim().match(/\S+/g) || []).length + " words";
   const isDemo = selectedType() === "Website" && demos.has(normalizeRequest(message.value)) && !domainSelect.value;
   byId("request-note").textContent = isDemo
-    ? " · Example request · Offline demo"
+    ? " · Offline demo sample"
     : "";
 }
 
@@ -231,6 +235,7 @@ function clearRequestError() {
 
 
 function showSource(selected = -1) {
+  if (selected >= 0) setFullRequest(true);
   const markers = [...new Set([0, analyzedRequest.length, ...sourceRanges.flatMap((range) => [range.start, range.end])])];
   markers.sort((a, b) => a - b);
 
@@ -284,18 +289,6 @@ function showCount(id, count, label) {
   byId(id).textContent = count + " " + label + (count === 1 ? "" : "s");
 }
 
-function projectIcon(project) {
-  const descriptor = (project.title + " " + project.industry).toLowerCase();
-  if (/health|\bhospitals?\b|clinic|medical|dental|patient/.test(descriptor)) return "🏥";
-  if (/retail|commerce|\bstores?\b|\bshops?\b|catalog/.test(descriptor)) return "🛍️";
-  if (/educat|school|tutor|course|training/.test(descriptor)) return "🎓";
-  if (/food|restaur|bakery|cafe|café/.test(descriptor)) return "🍽️";
-  if (/estate|property|construct/.test(descriptor)) return "🏗️";
-  if (/travel|hotel|hospitality/.test(descriptor)) return "🧳";
-  if (/portfolio|design|studio/.test(descriptor)) return "🎨";
-  return /\b(app|application)\b/i.test(project.projectType) ? "📱" : "🌐";
-}
-
 function appendListItem(list, value) {
   const item = document.createElement("li");
   item.textContent = value;
@@ -320,6 +313,103 @@ function messageLine(value) {
   return paragraph;
 }
 
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function explorerIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+
+function relatedQuestion(item, kind) {
+  if (kind === "missing") return analysis.questions.find(q => q.id === item.id);
+  if (kind !== "unclear") return null;
+  if (item.quote && item.quote === analysis.deadline.quote)
+    return analysis.questions.find(q => q.id === "deadline");
+  const normalize = value => value.toLowerCase().trim();
+  return analysis.questions.find(q => normalize(q.label) === normalize(item.label)) ||
+    analysis.questions.find(q => item.quote.length >= 4 && normalize(q.prompt).includes(normalize(item.quote)));
+}
+
+function detailField(title, value) {
+  const box = element("div", "explorer-field");
+  box.append(element("h4", "", title), element("p", "", value));
+  return box;
+}
+
+function copyAction(text, label) {
+  const button = element("button", "text-button explorer-copy");
+  button.type = "button";
+  button.append(explorerIcon("copy"), document.createTextNode(label));
+  button.addEventListener("click", () => copyText(text));
+  return button;
+}
+
+function requirementRow(item, kind, index) {
+  const status = {confirmed:"View source evidence", unclear:"Clarification required", missing:"Not specified"};
+  const row = element("details", "requirement");
+  row.name = "explored-requirement";
+  const summary = element("summary", "requirement-heading");
+  const name = element("span", "requirement-name");
+  name.append(element("strong", "", shortBullet(item.label)), element("small", "", status[kind]));
+  summary.append(explorerIcon(kind), name, explorerIcon("next"));
+  const body = element("div", "requirement-detail");
+  const question = relatedQuestion(item,kind);
+  if (kind !== "missing") {
+    const evidence = detailField("Original client wording", "“" + item.quote + "”");
+    const actions = element("div","actions");
+    const highlight = element("button","text-button","Show in request");
+    highlight.type = "button";
+    highlight.onclick = () => showSource(index);
+    actions.append(highlight,copyAction(item.quote,"Copy wording"));
+    evidence.append(actions);
+    body.append(evidence);
+  }
+  if (kind === "confirmed") {
+    body.append(detailField("Interpretation", "The client requested " + shortBullet(item.label) + "."));
+  } else {
+    if (kind === "missing") body.append(detailField("Why this matters",item.reason));
+    const date = kind === "unclear" && item.quote === analysis.deadline.quote;
+    const detail = kind === "missing" ? detailField("Information needed",item.label) :
+      detailField("Why it is unclear", date ? "The client has not given a definite delivery date." :
+        question?.context || "The wording leaves the intended meaning of “" + shortBullet(item.label) + "” open.");
+    if (question) {
+      detail.append(element("h4","",kind === "missing" ? "Ask the client" : "Clarify with the client"),
+        element("p","",question.prompt),copyAction(question.prompt,"Copy question"));
+      if (date) {
+        const reply = element("p","explorer-date-reply");
+        detail.append(reply);
+      }
+    } else if (kind === "unclear") detail.append(element("p","","Ask the client to define “" + item.quote + "” before including it in the brief."));
+    body.append(detail);
+  }
+  row.append(summary,body);
+  return row;
+}
+
+function setMissingLimit(expanded) {
+  const rows = byId("missing-list").querySelectorAll(".requirement");
+  rows.forEach((row,i) => {
+    row.hidden = !expanded && i >= 5;
+    if (row.hidden) row.open = false;
+  });
+  const button = byId("more-missing");
+  button.hidden = rows.length <= 5;
+  button.setAttribute("aria-expanded",String(expanded));
+  button.textContent = expanded ? "Show less" : "View all " + rows.length + " missing decisions";
+  if (!expanded) button.append(explorerIcon("arrow"));
+}
+byId("more-missing").onclick = () => setMissingLimit(byId("more-missing").getAttribute("aria-expanded") !== "true");
+
 function renderFindings() {
   const lists = {
     confirmed: byId("build-list"),
@@ -339,6 +429,10 @@ function renderFindings() {
   for (const [index, finding] of analysis.findings.entries()) {
     tally[finding.kind] += 1;
     sourceRanges.push({ ...finding, index, end: finding.start + finding.quote.length });
+    if (finding.kind !== "excluded") {
+      lists[finding.kind].append(requirementRow(finding,finding.kind,index));
+      continue;
+    }
     const item = document.createElement("li");
     const button = document.createElement("button");
     button.className = "finding-button";
@@ -348,7 +442,7 @@ function renderFindings() {
     button.setAttribute("aria-controls", "source-message");
     button.textContent = shortBullet(finding.label);
     button.addEventListener("click", () => showSource(index));
-    item.append(button);
+    item.append(button, messageLine("“" + finding.quote + "”"));
     lists[finding.kind].append(item);
   }
 
@@ -365,11 +459,13 @@ function renderFindings() {
   }
   sourceRanges.sort((first, second) => severity[first.kind] - severity[second.kind]);
 
-  if (!tally.confirmed) appendListItem(lists.confirmed, "No confirmed items");
+  if (!tally.confirmed) lists.confirmed.append(messageLine("No confirmed items"));
   if (!tally.excluded) appendListItem(lists.excluded, "None stated");
-  showCount("build-count", tally.confirmed, "item");
+  for (const el of document.querySelectorAll("[data-count]")) {
+    el.textContent = el.dataset.count === "missing" ? analysis.missing.length : tally[el.dataset.count];
+  }
   showCount("exclusion-count", tally.excluded, "exclusion");
-  byId("wording-details").hidden = !tally.unclear;
+  if (!tally.unclear) lists.unclear.append(messageLine("No unclear wording found"));
   showSource();
 }
 
@@ -379,11 +475,9 @@ byId("deadline-source").addEventListener("click", () => {
 
 function updateQuestionActions() {
   const openCount = questionFields.filter((field) => !field.value.trim()).length;
-  byId("secondary-questions").hidden = !questionFields.slice(5).some(f=>!f.value.trim());
   const hasOpenQuestions = openCount > 0;
-  showCount("question-count", openCount, "question");
+  showCount("question-count",openCount,"unanswered question");
   const allAnswered = questionFields.length > 0 && !hasOpenQuestions;
-  byId("question-list").hidden = allAnswered;
   byId("replies-complete").hidden = !allAnswered;
   byId("question-actions").hidden = !hasOpenQuestions;
   byId("question-status").textContent = "";
@@ -391,43 +485,27 @@ function updateQuestionActions() {
 }
 
 function renderQuestions(previousAnswers) {
-  const questionList = byId("question-list");
-  const replies = byId("replies");
-  const questions = byId("questions");
-  questionList.replaceChildren();
-  byId("secondary-list").replaceChildren();
-  questions.replaceChildren();
-  replies.open = false;
-  replies.hidden = analysis.questions.length === 0;
-
-  questionFields = analysis.questions.map((question, index) => {
-    const item = appendListItem(index < 5 ? questionList : byId("secondary-list"), question.prompt);
-    if (question.context) item.append(messageLine(question.context));
-
+  const list = byId("questions");
+  list.replaceChildren();
+  questionFields = analysis.questions.map((question,index) => {
+    const item = document.createElement("li"), details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = question.prompt;
+    const copy = document.createElement("button");
+    copy.className="text-button"; copy.textContent="Copy question";
+    copy.addEventListener("click",()=>copyText(question.prompt));
     const label = document.createElement("label");
-    label.className = "question";
-    const prompt = document.createElement("span");
-    prompt.textContent = question.prompt;
-    const field = document.createElement("input");
-    field.type = "text";
-    field.placeholder = "Type the client’s reply";
-    field.value = previousAnswers.get(question.prompt) ?? "";
-    item.hidden = Boolean(field.value.trim());
-    field.addEventListener("input", () => {
-      item.hidden = Boolean(field.value.trim());
-      updateQuestionActions();
-      renderDeadline();
-    });
-    label.append(prompt, field);
-    questions.append(label);
+    label.textContent="Client reply";
+    const field=document.createElement("input");
+    field.value=previousAnswers.get(question.prompt) || "";
+    field.placeholder="Add the client’s answer";
+    field.addEventListener("input",()=>{updateQuestionActions();renderDeadline();});
+    label.append(field);
+    details.append(summary,messageLine([index<5?"Ask before quoting":"Follow-up",question.context].filter(Boolean).join(" · ")),label,copy);
+    item.append(details); list.append(item);
     return field;
   });
-
-  if (!questionFields.length) {
-    const unclear = analysis.findings.filter((finding) => finding.kind === "unclear");
-    for (const finding of unclear) appendListItem(questionList, finding.label);
-    if (!unclear.length) appendListItem(questionList, "No follow-up questions");
-  }
+  if (!questionFields.length) appendListItem(list,"No follow-up questions");
   updateQuestionActions();
 }
 
@@ -500,6 +578,11 @@ function renderDeadline() {
   const answer=dateQuestion>=0 && questionFields[dateQuestion]?.value.trim();
   if (answer) badge.textContent="Clarified by client";
   const detail = byId("deadline-detail");
+  for (const reply of document.querySelectorAll(".explorer-date-reply")) {
+    reply.hidden = !answer;
+    reply.textContent = answer ? "Clarified by client: " + answer : "";
+  }
+  byId("date-metadata").hidden = analysis.findings.some(f=>f.kind==="unclear" && f.quote===quote);
   detail.textContent = answer || (quote ? "“" + quote + "”" : "Target date to confirm");
 }
 
@@ -517,21 +600,27 @@ function renderTechnicalDecisions() {
 function renderAnalysis(previousAnswers, previousApprovals) {
   byId("summary").textContent = analysis.summary;
   const score = analysis.clarityScore;
-  byId("clarity").value = score.percentage;
-  byId("clarity-label").textContent = score.label + " · " + score.settledCount + "/" + score.totalCount + " decisions covered (" + score.percentage + "%)";
+  byId("clarity").textContent = score.percentage + "%";
+  byId("score-arc").style.strokeDasharray = score.percentage + " 100";
+  byId("toggle-source").hidden = analyzedRequest.length < 180 && analyzedRequest.split("\n").length < 3;
+  setFullRequest(false);
+  byId("clarity-label").textContent = score.label;
+  byId("clarity-label").title = score.label + " · " + score.settledCount + "/" + score.totalCount + " decisions covered (" + score.percentage + "%)";
   byId("missing-list").replaceChildren();
-  for (const item of analysis.missing) appendDetailItem(byId("missing-list"),item.label,item.reason);
-  if (!analysis.missing.length) appendListItem(byId("missing-list"),"All required topics mentioned");
+  for (const item of analysis.missing) byId("missing-list").append(requirementRow(item,"missing"));
+  setMissingLimit(false);
+  if (!analysis.missing.length) byId("missing-list").append(messageLine("All required topics mentioned"));
   byId("conflict-banner").hidden = !analysis.conflicts.length;
   byId("conflict-list").replaceChildren();
   for (const conflict of analysis.conflicts) appendListItem(byId("conflict-list"),conflict.message);
   byId("project-title").textContent = analysis.title;
-  byId("project-icon").textContent = projectIcon(analysis);
+
   const automatic = domainSelect.querySelector('option[value=""]');
   automatic.textContent = "Auto: " + analysis.industry;
   byId("project-meta").textContent = analysis.projectType;
   byId("pages-details").open = false;
-  byId("wording-details").open = false;
+  for (const row of scopeRows) { row.open = false; row.hidden = false; }
+  syncExpand();
   byId("brief-tools").open = false;
   renderFindings();
   renderProjectPages();
@@ -614,6 +703,73 @@ function refreshDraft() {
 }
 
 
+const scopeRows = [...document.querySelectorAll(".scope-row")];
+function setFullRequest(expanded) {
+  source.classList.toggle("clipped",!expanded);
+  const button=byId("toggle-source");
+  button.textContent=expanded?"Show less":"View full request";
+  button.setAttribute("aria-expanded",String(expanded));
+}
+byId("toggle-source").onclick=()=>setFullRequest(source.classList.contains("clipped"));
+function syncExpand() {
+  const opened = scopeRows.filter(row=>row.open);
+  byId("expand-all").querySelector("span").textContent = opened.length === scopeRows.length ? "Collapse all" : "Expand all";
+  for (const button of document.querySelectorAll("[data-open]")) {
+    const id = "group-" + button.dataset.open;
+    button.setAttribute("aria-controls",id);
+    button.setAttribute("aria-pressed",String(opened.length === 1 && opened[0].id === id));
+  }
+  if (!opened.length) scopeRows.forEach(row=>{row.hidden=false;});
+}
+scopeRows.forEach(row=>row.addEventListener("toggle",()=>{
+  if (!row.open) {
+    for (const child of row.querySelectorAll("details[open]")) child.open=false;
+    if (row.id === "group-missing") setMissingLimit(false);
+  }
+  syncExpand();
+}));
+byId("expand-all").onclick=()=>{
+  const open=!scopeRows.every(row=>row.open);
+  scopeRows.forEach(row=>{row.hidden=false; row.open=open;});
+  syncExpand();
+};
+for (const button of document.querySelectorAll("[data-open]")) button.onclick=()=>{
+  if (location.hash!=="#review") {
+    history.pushState(null,"","#review");
+    activeScreen="review";
+    showScreen();
+  }
+  const selected=byId("group-"+button.dataset.open);
+  scopeRows.forEach(row=>{row.hidden=row!==selected; row.open=row===selected;});
+  syncExpand();
+  const panel=byId("scope-panel");
+  const rect=panel.getBoundingClientRect();
+  if (rect.bottom<=0 || rect.top>=window.innerHeight) {
+    panel.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  }
+};
+async function copyText(text) {
+  const feedback=byId("copy-feedback");
+  try {await navigator.clipboard.writeText(text); feedback.textContent="Copied to clipboard.";}
+  catch {
+    const field=document.createElement("textarea"); field.value=text;
+    feedback.replaceChildren(field);field.select();
+    if(document.execCommand("copy")) feedback.textContent="Copied to clipboard.";
+  }
+}
+byId("copy-source").onclick=()=>copyText(analyzedRequest);
+byId("copy-analysis").onclick=()=>{refreshDraft();copyText(draft.value);};
+byId("settings-mask").onchange=e=>{byId("mask-pii").checked=e.target.checked;};
+byId("mask-pii").onchange=e=>{byId("settings-mask").checked=e.target.checked;};
+byId("menu-toggle").onclick=()=>{
+  const open=byId("workspace-nav").classList.toggle("menu-open");
+  byId("menu-toggle").setAttribute("aria-expanded",String(open));
+};
+byId("workspace-nav").addEventListener("click",()=>{
+  byId("workspace-nav").classList.remove("menu-open");
+  byId("menu-toggle").setAttribute("aria-expanded","false");
+});
+
 function focusScreen(screen) {
   const heading = byId(screen + "-title");
   heading.focus({ preventScroll: true });
@@ -626,9 +782,14 @@ function showScreen() {
   const screen = allowed ? requested : "request";
   if (requested && requested !== screen) history.replaceState(null, "", "#request");
 
-  byId("workspace").hidden = screen === "preview";
+
   byId("request").hidden = screen !== "request";
-  byId("review").hidden = screen !== "review";
+  byId("review").hidden = screen === "request";
+  byId("scope-panel").hidden = screen !== "review";
+  byId("questions-panel").hidden = screen !== "questions";
+  for (const a of document.querySelectorAll(".segment a")) {
+    if (a.hash === "#"+screen) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+  }
   const requestNav = byId("request-nav");
   const resultNav = byId("result-nav");
   resultNav.hidden = !analysis;
