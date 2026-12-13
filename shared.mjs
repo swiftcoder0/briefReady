@@ -1,6 +1,6 @@
 import rules from "./domains.json" with {type:"json"};
 
-function mentions(text, keywords) {
+export function mentions(text, keywords) {
   const normalized = " " + text.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu," ") + " ";
   return keywords.some(key => normalized.includes(" " + key.toLowerCase().replace(/-/g," ") + " "));
 }
@@ -8,14 +8,20 @@ function mentions(text, keywords) {
 function summarizeDecisions(decisions) {
   const settledCount = decisions.filter(item => item.status === "settled").length;
   const totalCount = decisions.length;
-  const percentage = Math.round((settledCount / totalCount) * 100);
-  const label = settledCount === totalCount ? "All tracked decisions settled" : "Needs clarification";
+  const percentage = totalCount ? Math.round((settledCount / totalCount) * 100) : null;
+  const label = !totalCount ? "No applicable decisions" : settledCount === totalCount ? "All tracked decisions settled" : "Needs clarification";
   return { decisions, settledCount, totalCount, percentage, label };
 }
 
+function accepted(q, answer) {
+  return answer?.resolution==="verified" && answer.prompt===q.prompt && answer.id===q.id &&
+    typeof answer.text==="string" ? answer.text.trim() : "";
+}
+
 export function readinessWithAnswers(analysis, answers) {
-  const answered = new Set(allQuestions(analysis).filter((q, index) => answers[index]?.trim()).map(q => q.id));
-  const decisions = analysis.readinessBreakdown.decisions.map(item =>
+  const answered = new Set(allQuestions(analysis).filter((q, index) => q.id && accepted(q,answers[index])).map(q => q.id));
+  const unique = new Map(analysis.readinessBreakdown.decisions.filter(d=>d.applicable!==false).map(d=>[d.id,d]));
+  const decisions = [...unique.values()].map(item =>
     answered.has(item.id) ? { ...item, status: "settled" } : item
   );
   return summarizeDecisions(decisions);
@@ -204,7 +210,7 @@ export function composeBrief(analysis, answers, approvals) {
   const openQuestions = [];
   const answersById = new Map();
   for (const [index, question] of allQuestions(analysis).entries()) {
-    const answer = (answers[index] || "").trim();
+    const answer = accepted(question,answers[index]);
     if (!answer && index >= analysis.questions.length) continue;
     decisions.push("- **" + question.label + "** — " + (answer || "To be confirmed"));
     if (!answer) openQuestions.push("- " + question.prompt);
@@ -229,7 +235,7 @@ export function composeBrief(analysis, answers, approvals) {
     ...analysis.pages.map(p=>"- " + p.name + " (" + (p.kind==="requested"?"requested":"proposed layout") + ") — " + p.detail + " · “" + p.quote + "”"),
     ...(analysis.technicalDecisions.length ? ["", "## Technical decisions", ...analysis.technicalDecisions.map(d=>"- "+d.label+" — "+d.detail)] : []),
     ...(missing.length ? ["", "## Missing details", ...missing.map(m=>"- "+m.label+" — To be confirmed")] : []),
-    "", "## Readiness", score?.label + " · " + score?.percentage + "% of decision slots covered",
+    "", "## Readiness", score?.percentage==null ? "No applicable decisions" : score.label + " · " + score.percentage + "% of decision slots covered",
     ...(analysis.conflicts?.length ? ["", "## Scope conflicts", ...analysis.conflicts.map(c=>"- "+c.message)] : []),
     "", "## Exclusions",
     ...(exclusions.length ? exclusions : ["None stated."]),

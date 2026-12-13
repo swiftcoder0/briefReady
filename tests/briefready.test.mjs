@@ -85,11 +85,11 @@ test("website decisions distinguish requested work, proposed pages and client re
   const statuses = Object.fromEntries(base.decisions.map(item => [item.id, item.status]));
   assert.deepEqual(statuses, {features:"settled", pages:"missing", deadline:"unclear",
     budget:"missing", content:"missing", hosting:"missing", acceptance:"missing"});
-  const answers = analysis.questions.map(q => q.id === "deadline" ? "June 1" : " ");
+  const answers = analysis.questions.map(q => q.id === "deadline" ? {...q,text:"June 1, 2027",resolution:"verified"} : null);
   assert.equal(readinessWithAnswers(analysis, answers).percentage, 29);
   assert.match(composeBrief(analysis, answers, []), /29%/);
   assert.equal(readinessWithAnswers(analysis, []).percentage, 14);
-  const pageReplies = analysis.questions.map(q => q.id === "pages" ? "One page with a trainer section" : "");
+  const pageReplies = analysis.questions.map(q => q.id === "pages" ? {...q,text:"One page with a trainer section",resolution:"verified"} : null);
   const brief = composeBrief(analysis, pageReplies, []);
   assert.match(brief, /Client reply — One page with a trainer section/);
   assert.doesNotMatch(brief, /Pages\/sections — To be confirmed/);
@@ -120,7 +120,7 @@ test("blockers precede tailored questions and long lists stay in Scope", () => {
   assert.equal(a.readinessBreakdown.totalCount,7);
   assert.equal(a.readinessBreakdown.decisions.find(d=>d.id==="pages").status,"settled");
   assert.equal(a.pages.filter(p=>p.kind==="requested").length,4);
-  const answers = allQuestions(a).map(q=>q.id==="hosting" ? "Client hosts it" : "");
+  const answers = allQuestions(a).map(q=>q.id==="hosting" ? {...q,text:"Client hosts it",resolution:"verified"} : null);
   const brief = composeBrief(a,answers,[]);
   assert.match(brief,/Client hosts it/);
   assert(!brief.includes("## Scope conflicts"));

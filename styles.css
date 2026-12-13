@@ -247,6 +247,10 @@ mark[data-active] { animation:ink .34s var(--ease); background:#d4ecdf; color:va
 .reply-form { margin-top:12px; }
 .reply-form label { font-size:14px; font-weight:550; }
 .reply-form textarea { margin:6px 0 10px; font-size:15px; font-weight:400; }
+.reply-report { font-size:14px; overflow-wrap:anywhere; }
+.reply-report:not(:empty) { border-left:2px solid var(--outline); padding-left:12px; margin-bottom:12px; }
+.reply-form .actions { flex-wrap:wrap; }
+.reply-form>small { display:block; margin-top:8px; color:var(--muted); }
 #preview { padding-bottom:44px; }
 #document { max-width:775px; margin:30px auto; padding:12px clamp(4px,2vw,24px); line-height:1.75; font-size:16px; }
 #document h2 { font:normal clamp(30px,3vw,44px)/1.2 Georgia,serif; margin-bottom:20px; letter-spacing:-.04em; }

@@ -1,0 +1,11 @@
+{
+  "buildCommand": "node build-static.mjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/analyze.mjs": { "maxDuration": 120 },
+    "api/verify.mjs": { "maxDuration": 60 }
+  },
+  "headers": [
+    { "source": "/shared.mjs", "headers": [{ "key": "Content-Type", "value": "text/javascript" }] }
+  ]
+}
