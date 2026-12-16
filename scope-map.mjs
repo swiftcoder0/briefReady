@@ -75,6 +75,9 @@ export function scopeMap(detail){
       btn.onclick=()=>{focus=id;collapsed.clear();select("");draw(true);};
       preview.append(btn);
     }
+    for(const e of graph.edges.filter(e=>e.manual&&(e.from===id||e.to===id))){
+      preview.append(el("p","help",(e.from===id?"Needs ":"Needed by ")+graph.nodes.get(e.from===id?e.to:e.from).label+" · linked by you"));
+    }
     const links=graph.edges.filter(e=>(e.from===id||e.to===id)&&e.inferred);
     if(links.length)preview.append(el("p","help","Inferred from related wording · "+links.map(e=>graph.nodes.get(e.from===id?e.to:e.from).label).join(", ")));
     detail(preview,n);
@@ -115,7 +118,7 @@ export function scopeMap(detail){
     $("unfocus").hidden=!focus;
     const note=$("map-note");
     note.textContent=!view.hits.size?"No matching items in this view":graph.cycles.length?"Circular links shown as peers · No order assumed":
-      mode==="blockers"?"Open decisions only · No priority ranking":tree?"Structure only · No assumed work order":"";
+      mode==="blockers"?"Ranked by affected requirements, tracked decisions and question order":tree?"Structure only · No assumed work order":"";
     note.hidden=!note.textContent;
     for(const n of view.nodes){
       const card=cards.get(n.id)||makeCard(n);
@@ -126,9 +129,9 @@ export function scopeMap(detail){
       const state=n.state,changed=card.dataset.state&&card.dataset.state!==state;
       card.dataset.state=state;
       const body=el("span","node-body");
-      body.append(el("strong","",n.label));
+      body.append(el("strong","",mode==="blockers"&&n.rank?"#"+n.rank+" · "+n.label:n.label));
       const meta=n.id==="project"?n.detail:n.type==="group"?n.children+" items":
-        (context?"Context · ":"")+(n.outcome==="sufficient"&&n.resolution==="pending_review"?"Pending review":modes[state]);
+        (context?"Context · ":"")+(n.origin==="manual"?"Manual":n.origin==="agreement"?"Approved change":n.outcome==="sufficient"&&n.resolution==="pending_review"?"Pending review":modes[state]);
       body.append(el("small","",meta+(n.total?" · "+n.open+" open":"")));
       if(n.total){
         const progress=el("progress","");progress.max=n.total;progress.value=n.total-n.open;
@@ -211,6 +214,11 @@ export function scopeMap(detail){
     }
   });
   return {
+    inspect(id){
+      if(!graph.nodes.has(id))return;
+      focus=query=selected="";mode=filter.value="all";$("map-search").value="";
+      collapsed.clear();draw(true);select(id,true);
+    },
     update(model,reset=false){
       graph=model;
       if(reset){

@@ -161,3 +161,61 @@ test("explicit sections are requested while optional layouts stay suggestions", 
   const a = verifyAnalysis(input,request);
   assert.deepEqual(a.pages.map(p=>p.kind),["requested","requested","suggested"]);
 });
+
+test("Gemini high demand retries the working backup using the same request",async t=>{
+  const old=process.env.GEMINI_API_KEY,model=process.env.GEMINI_MODEL;
+  process.env.GEMINI_API_KEY="fixture-only";
+  delete process.env.GEMINI_MODEL;
+  t.after(()=>{
+    for(const [k,v] of [["GEMINI_API_KEY",old],["GEMINI_MODEL",model]]) {
+      if(v===undefined)delete process.env[k];else process.env[k]=v;
+    }
+  });
+  const calls=[];
+  const server=createBriefServer({fetchProvider:async(url,opts)=>{
+    calls.push([url,JSON.parse(opts.body).contents]);
+    if(calls.length===1)return Response.json({error:{message:"high demand"}},{status:503});
+    return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:JSON.stringify(payload())}]}}]});
+  }});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try{
+    const r=await fetch("http://127.0.0.1:"+server.address().port+"/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({request:"Bakery website"})});
+    assert.equal(r.status,200);
+    assert.equal((await r.json()).model,"gemini-3.5-flash");
+    assert.equal(calls.length,2);
+    assert.ok(calls[0][0].includes("gemini-3.1-flash-lite:"));
+    assert.deepEqual(calls[0][1],calls[1][1]);
+  }finally{server.close();}
+});
+import {loadingWords,loadingSequence} from "../shared.mjs";
+test("loading words cycle through 15 unique words without repeating across shuffles",()=>{
+  assert.equal(loadingWords.length,15);
+  const next=loadingSequence(()=>0);
+  const words=Array.from({length:45},next);
+  for(let i=0;i<45;i+=15)assert.equal(new Set(words.slice(i,i+15)).size,15);
+  assert.ok(words.every((word,i)=>word!==words[i-1]&&/^[A-Za-z]+$/.test(word)));
+});
+test("stream announces an actual model switch and preserves backup errors",async t=>{
+  const old=process.env.GEMINI_API_KEY,model=process.env.GEMINI_MODEL;
+  process.env.GEMINI_API_KEY="fixture-only";
+  delete process.env.GEMINI_MODEL;
+  t.after(()=>{
+    for(const [k,v] of [["GEMINI_API_KEY",old],["GEMINI_MODEL",model]]){
+      if(v===undefined)delete process.env[k];else process.env[k]=v;
+    }
+  });
+  let calls=0;
+  const server=createBriefServer({fetchProvider:async()=>{
+    calls++;
+    return Response.json({error:{message:"high demand"}},{status:503});
+  }});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try{
+    const r=await fetch("http://127.0.0.1:"+server.address().port+"/api/analyze",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/x-ndjson"},body:JSON.stringify({request:"Bakery website"})});
+    assert.match(r.headers.get("content-type"),/ndjson/);
+    const [event,result]=(await r.text()).trim().split("\n").map(x=>JSON.parse(x));
+    assert.deepEqual(event,{event:"switch",reason:"busy"});
+    assert.match(result.error,/high demand/);
+    assert.equal(calls,2);
+  }finally{server.close();}
+});

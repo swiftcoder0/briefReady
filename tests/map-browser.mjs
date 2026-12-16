@@ -7,7 +7,7 @@ import {join,resolve} from "node:path";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {once} from "node:events";
-const scenes="analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
+const scenes="loading intake studio phone analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
 function fixture(scene){
   let title="Shop website",industry="E-commerce",features=["Product catalogue","Shopping cart","Checkout","Order tracking"],optional=["Gift cards","Product reviews"];
   if(scene==="large"){
@@ -38,7 +38,7 @@ async function sceneTest(name,entry){
   const pause=()=>new Promise(r=>setTimeout(r,110));
   const frame=document.createElement("iframe");
   frame.style="border:none;width:100%;height:100%;display:block";
-  if(name==="mobile")frame.style.width="390px";
+  if(["mobile","phone"].includes(name))frame.style.width="390px";
   document.body.append(frame);
   if(entry){
     assert(localStorage.length===0,"occupied");
@@ -49,10 +49,115 @@ async function sceneTest(name,entry){
   const click=s=>$(s).click();
   const action=label=>all("#wording button").find(b=>b.textContent===label).click();
   const phrase=()=>all("#source-message mark").find(m=>/ASAP|soon/.test(m.textContent));
+  if(name==="loading"){
+    let stream;
+    w.fetch=async()=>new w.Response(new w.ReadableStream({start(c){stream=c;}}),{headers:{"Content-Type":"application/x-ndjson"}});
+    $("#message").value="Test bakery site";
+    $("#message").dispatchEvent(new w.Event("input"));
+    click("#analyze");await pause();
+    assert($("#analyze").disabled&&$("#analyse-label").textContent.endsWith("…"),"single word");
+    const push=data=>stream.enqueue(new w.TextEncoder().encode(JSON.stringify(data)+"\n"));
+    push({event:"switch",reason:"busy"});await pause();
+    assert($("#analyse-label").textContent==="High demand…","busy");
+    await new Promise(resolve=>setTimeout(resolve,1650));
+    assert($("#analyse-label").textContent==="Switching models…","switching");
+    push({error:"Test error"});stream.close();await pause();
+    assert(!$("#analyze").disabled&&$("#analyse-label").textContent==="Analyse"&&$("#request-error").textContent==="Test error","reset");
+    return "loading";
+  }
+  if(["studio","phone","intake"].includes(name)){
+    click('[data-panel="settings-panel"]');
+    click('[data-theme="light"]');
+    click("#settings-mask");
+    $("#settings-panel").close();
+    assert($("#mask-pii").checked,"mask sync");
+    $("#message").value="Contact hello@example.com";
+    click("#privacy-toggle");await pause();
+    assert($("#safe-preview").textContent.includes("[EMAIL_1]"),"mask preview");
+    $("#privacy").hidePopover();
+    if(name==="intake"){
+      click("#load-sample");await pause();return "intake";
+    }
+  }
   if(entry)click("#recent-shortcuts button");
   else {click("#load-hospital");click("#analyze");}
   await pause();
   assert(!$("#review").hidden,"analysis");
+  if(["studio","phone"].includes(name)){
+    const press=(selector,label)=>all(selector+" button").find(b=>b.textContent===label).click();
+    w.fetch=async(url,opts)=>{
+      const task=JSON.parse(opts.body).task;
+      return {ok:true,json:async()=>({answer:"Check availability",question:"Who confirms?",items:[{kind:"Addition",text:"Live slots",quote:"Live slots"}]})};
+    };
+    assert($("#chat").hidden&&!$("#chat-launch").hidden,"closed initially");
+    click("#chat-launch");
+    $("#ask-text").value="Can I start?";
+    $("#ask-text").dispatchEvent(new w.Event("input"));
+    click("#chat-send");await pause();
+    click("#chat-close");click("#chat-launch");
+    assert($("#thread").textContent.includes("Check availability"),"chat retained");
+    assert(($("#chat").offsetWidth===w.innerWidth)===(name==="phone"),"chat dimensions");
+    click("#chat-close");
+    click("#chat-launch");
+    click("#chat-size");await pause();
+    if(name==="phone")assert($("#chat").offsetHeight<w.innerHeight*.7,"phone half screen");
+    else assert($("#chat").offsetWidth>=w.innerWidth-20,"desktop full screen");
+    click("#chat-size");await pause();
+    assert($("#thread").textContent.includes("Check availability"),"resize preserves chat");
+    const originalFetch=w.fetch;
+    w.fetch=async()=>new w.Response(new w.ReadableStream({start(c){
+      c.enqueue(new w.TextEncoder().encode(JSON.stringify({event:"switch",reason:"timeout"})+"\n"));
+    }}),{headers:{"Content-Type":"application/x-ndjson"}});
+    $("#ask-text").value="What next?";
+    $("#ask-text").dispatchEvent(new w.Event("input"));click("#chat-send");await pause();
+    assert($("#thread").textContent.includes("Switching models"),"switch announced");
+    click("#chat-send");await pause();assert($("#thread").textContent.includes("Reply stopped"),"stop");
+    w.fetch=originalFetch;press("#thread","Retry");await pause();
+    assert($("#thread .chat-reply:last-child").textContent.includes("Check availability"),"retry");
+    click("#chat-close");
+    click("#open-brief");await pause();click("#checks");
+    $("#tool-body textarea").value="Staff can edit profiles";
+    press("#tool-body","Add draft");press("#tool-body","Approve criterion");
+    assert($("#draft").value.includes("Staff can edit profiles"),"criteria exported");
+    $("#tool").close();click("#sync");
+    $("#tool-body input[type=datetime-local]").value="2027-05-15T10:00";
+    click("#tool-body input[type=checkbox]");press("#tool-body","Preview event");
+    assert($("#tool-body a").href.startsWith("https://calendar.google.com/"),"calendar preview");
+    press("#tool-body","Save milestone");
+    $("#tool").close();click('a[href="#changes"]');await pause();
+    w.confirm=()=>true;
+    press("#impact","Save approved scope · v1");
+    $("#impact textarea").value="Live slots";$("#impact textarea").dispatchEvent(new w.Event("input"));
+    press("#impact","Preview impact");await pause();
+    assert($("#impact .change-item")&&$("#impact .primary").disabled,"preview only");
+    const choice=$("#impact .change-item select");
+    choice.value="include";choice.dispatchEvent(new w.Event("change"));
+    const schedule=$("#impact select[aria-label='Reschedule milestone']");
+    schedule.selectedIndex=1;schedule.dispatchEvent(new w.Event("change"));
+    const when=$("#impact input[type=datetime-local]");
+    when.value="2027-05-17T10:00";when.dispatchEvent(new w.Event("change"));
+    const revised=$("#impact .compare>div:last-child>textarea");
+    revised.value="Revised project with Live slots";
+    revised.dispatchEvent(new w.Event("input"));
+    click("#impact label:not([hidden]) input[type=checkbox]");
+    press("#impact","Approve v2");
+    assert(all("#impact pre").length===2&&all("#impact pre")[1].textContent===revised.value,"version history");
+    assert($("#draft").value===revised.value,"revision applied");
+    assert($("#impact pre").textContent.includes("Staff can edit profiles"),"old version preserved");
+    click("#sync");$("#tool-body select").selectedIndex=1;$("#tool-body select").dispatchEvent(new w.Event("change"));
+    assert($("#tool-body input[type=datetime-local]").value==="2027-05-17T10:00","milestone moved");
+    $("#tool").close();
+    click('a[href="#scopemap"]');await pause();
+    click("#map-plan");click("#tool-body summary");
+    $("#tool-body textarea").value="Add review page";
+    press("#tool-body","Add manual requirement");
+    assert($("#tool-body").textContent.includes("Add review page"),"manual node");
+    $("#tool").close();
+    click('a[href="#review"]');await pause();
+    click("#chat-launch");await pause();
+    assert(doc.documentElement.scrollWidth<=w.innerWidth+1,"chat overflow");
+    return "workspace";
+  }
   const initial=$("#clarity").textContent;
   if(entry)assert($("#source-message").textContent===entry.request&&!$("#source-message b"),"unsafe or changed source");
   if(name==="tooltip"){
@@ -168,7 +273,7 @@ async function run(){
     if(!scenes.includes(scene))throw Error("unknown scene");
     const profile=await mkdtemp(join(tmpdir(),"briefready-map-"));
     try{
-      const size=scene==="mobile"?"408,940":scene==="tablet"?"786,1120":scene==="restaurant"?"1298,896":"1458,996";
+      const size=["mobile","phone"].includes(scene)?"408,940":scene==="tablet"?"786,1120":scene==="restaurant"?"1298,896":"1458,996";
       await promisify(execFile)(process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",
         ["--headless","--no-first-run","--disable-background-networking","--force-prefers-reduced-motion","--hide-scrollbars",
         "--user-data-dir="+profile,"--window-size="+size,"--virtual-time-budget=6000","--screenshot="+join(out,scene+".png"),

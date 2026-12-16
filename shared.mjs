@@ -62,6 +62,7 @@ function rankQuestions(analysis, request, templates) {
     let id;
     if (deadlineQuestion.test(wording) && !workflow) id = "deadline";
     else if (/\b(?:budget|cost range|price range|spending limit|bajat)\b/i.test(wording)) id = "budget";
+    else if(pending.has("booking") && /appointment process|booking rules|booking method|book appointments|live slots|booking request/i.test(wording)) id="booking";
     else if (!workflow) {
       const slot = rules.domains.General.find(s => mentions(question.label,s.matchKeywords));
       id = slot?.id;
@@ -131,6 +132,12 @@ export function applyDomainRules(analysis, request, override = "", type = "") {
     let settled = slot.id === "deadline" ? analysis.deadline.status === "clear" :
       (seen && !matches.some(f=>f.kind==="unclear") &&
        !request.split(/[.!;\n]/).some(part=>mentions(part,slot.matchKeywords) && /\?|to be confirmed|\btbd\b|undecided|pata nahi/i.test(part)));
+    if (slot.id === "booking") {
+      const clauses=request.split(/[.!?;\n]/).filter(part=>/\b(?:book|booking|appointments?|slots?|walk-in|parchi)\b/i.test(part));
+      settled=clauses.some(part=>!/\b(?:or|maybe|might|later|no|not|without|tbd|undecided)\b/i.test(part) &&
+        /\b(?:booking requests and time slots|booking request form|request an appointment|(?:select|choose|pick|reserve|book) (?:an? |the )?(?:available |live |time )*slots?|(?:book|booking) (?:by|via|through) (?:phone|whatsapp|email)|walk-in only|staff (?:approve|confirm)s? (?:each |all )?(?:booking|appointment))\b/i.test(part)) &&
+        !matches.some(f=>f.kind==="unclear");
+    }
     if (slot.id === "budget" && /\b(?:reasonable|affordable|low|cheap|flexible|tbd)\b/i.test(request) &&
         !/(?:[$₹€£]\s*\d|\b(?:budget|cost|price|rs\.?|inr|usd)\D{0,18}\d)/i.test(request)) settled = false;
     if (slot.id === "features") {
@@ -256,4 +263,42 @@ export function validIconSlug(value) {
   return typeof value === "string" && value.length <= 64 &&
     /^[a-z0-9-]+$/.test(value) && value.trim() === value &&
     !value.startsWith("-") && !value.endsWith("-") && !value.includes("--");
+}
+
+export const loadingWords = Object.freeze([
+  "Reading", "Thinking", "Analysing", "Pondering", "Exploring",
+  "Unpacking", "Connecting", "Reviewing", "Organising", "Decoding",
+  "Reasoning", "Interpreting", "Untangling", "Refining", "Structuring"
+]);
+
+// Draw without replacement, including across the boundary between two rounds.
+export function loadingSequence(random = Math.random) {
+  let pool = [], previous;
+  return () => {
+    if (!pool.length) pool = [...loadingWords];
+    let index = Math.floor(random() * pool.length);
+    if (pool[index] === previous) index = (index + 1) % pool.length;
+    [previous] = pool.splice(index, 1);
+    return previous;
+  };
+}
+
+export async function readProviderResponse(response,onSwitch) {
+  if (!response.headers?.get("content-type")?.includes("application/x-ndjson")) return response.json();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "", switched = false;
+  while (true) {
+    const {value,done} = await reader.read();
+    if (done) break;
+    buffer += value;
+    const newline = buffer.indexOf("\n");
+    if (!switched && newline >= 0) {
+      const event = JSON.parse(buffer.slice(0,newline));
+      buffer = buffer.slice(newline+1);
+      switched = true;
+      onSwitch(event);
+    }
+  }
+  if (!switched || !buffer.trim()) throw new Error("Connection interrupted. Please try again.");
+  return JSON.parse(buffer);
 }

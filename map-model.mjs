@@ -32,7 +32,7 @@ export function mapModel(a,request,scope){
     if(n.type==="question")n.qs=[index.get(n.id)];
     if(n.id==="decision:deadline" && a.deadline.quote && request.includes(a.deadline.quote))n.quote=a.deadline.quote;
     if(n.type==="decision")n.detail=a.missing.find(m=>"decision:"+m.id===n.id)?.reason;
-    if(n.type==="requirement" && n.qs.length){
+    if(n.type==="requirement" && n.requirementStatus!=="confirmed" && n.qs.length){
       const d=nodes.get("decision:"+questions[n.qs[0]].id);
       if(d && d.qs.length===1 && !aliases.has(d.id)){
         aliases.set(d.id,n.id);
@@ -47,6 +47,41 @@ export function mapModel(a,request,scope){
     const from=aliases.get(e.from)||e.from,to=aliases.get(e.to)||e.to;
     if(from===to||!nodes.has(from)||!nodes.has(to))continue;
     edges.push({from,to,inferred:e.origin.includes("inference")||e.origin==="inferred",type:e.type});
+  }
+  // Surface likely review paths separately from explicit user-created dependencies.
+  for(const n of nodes.values()){
+    if(n.type!=="requirement"||n.state!=="confirmed")continue;
+    const terms=n.quote||n.label;
+    const slots=/\b(?:booking|book appointments?|appointments?)\b/i.test(terms)?["booking","schedules","cancellation"]:
+      /\b(?:login|accounts?|registration)\b/i.test(terms)?["privacy"]:[];
+    for(const slot of slots){
+      const to=aliases.get("decision:"+slot)||"decision:"+slot;
+      if(nodes.has(to)&&to!==n.id&&!edges.some(e=>e.from===n.id&&e.to===to))
+        edges.push({from:n.id,to,inferred:true,type:"related_decision"});
+    }
+  }
+  for(const item of a.workspace?.manual||[]){
+    nodes.set(item.id,{id:item.id,type:"requirement",state:"inferred",origin:"manual",label:item.label,qs:[],detail:"Added by you · awaiting client agreement"});
+  }
+  const version=a.workspace?.versions?.at(-1);
+  for(const item of version?.changes||[]){
+    if(!item.approvedLine||!version.text.includes(item.approvedLine))continue;
+    const target=nodes.get(item.target);
+    if(target?.type==="requirement"){
+      target.state="excluded";
+      target.detail="Original evidence · superseded by approved scope";
+      for(let i=edges.length-1;i>=0;i--)if(edges[i].from===target.id){
+        if(item.kind==="Removal")edges.splice(i,1);
+        else edges[i].from=item.id;
+      }
+    }
+    nodes.set(item.id,{id:item.id,type:"requirement",state:item.kind==="Removal"?"excluded":"confirmed",
+      origin:"agreement",label:item.approvedLine,detail:"Approved v"+a.workspace.versions.length+" · "+item.kind,qs:[]});
+  }
+  for(const link of a.workspace?.links||[]){
+    const {from,to}=link;
+    if(nodes.has(from)&&nodes.get(from).state!=="excluded"&&nodes.has(to)&&!edges.some(e=>e.from===from&&e.to===to))
+      edges.push({from,to,type:"requires",manual:true});
   }
   const groups={decisions:"Project decisions",ideas:"Suggestions & considerations",pages:"Pages & screens",questions:"Other questions"};
   const children=new Set(edges.map(e=>e.to));
@@ -67,7 +102,16 @@ export function mapModel(a,request,scope){
     edges.push({from,to:n.id});
   }
   const byFinding=a.findings.map(f=>nodes.get(requirementId(f)));
-  return organize(nodes,edges,aliases,byFinding);
+  const graph=organize(nodes,edges,aliases,byFinding);
+  for(const n of nodes.values()){
+    const downstream=[...trace([n.id],graph.parents)].map(id=>nodes.get(id)).filter(x=>x!==n&&x.type==="requirement"&&x.state!=="excluded");
+    n.affects=downstream.map(x=>x.id);
+    n.priority=Math.min(...n.qs,999);
+  }
+  graph.ranked=[...nodes.values()].filter(unresolved).sort((a,b)=>
+    b.affects.length-a.affects.length || Number(b.tracked===true)-Number(a.tracked===true) || a.priority-b.priority);
+  graph.ranked.forEach((n,i)=>n.rank=i+1);
+  return graph;
 }
 
 // Orient prerequisites above dependents. Cycles are reported and their members
@@ -220,4 +264,10 @@ export function layout(view,sizes,tree=false,compact=false){
     row(left,-1,0);row(right,1,0);
   }
   return pos;
+}
+
+export function canLink(graph,from,to){
+  const a=graph.nodes.get(from),b=graph.nodes.get(to);
+  return !!a&&!!b&&a.state!=="neutral"&&a.state!=="excluded"&&b.state!=="neutral"&&b.state!=="excluded"&&
+    !trace([to],graph.kids).has(from)&&!trace([from],graph.kids).has(to);
 }

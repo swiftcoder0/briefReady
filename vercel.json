@@ -3,6 +3,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/analyze.mjs": { "maxDuration": 120 },
+    "api/assistant.mjs": { "maxDuration": 60 },
     "api/verify.mjs": { "maxDuration": 60 }
   },
   "headers": [

@@ -343,3 +343,11 @@ mark[data-active] { animation:ink .34s var(--ease); background:#d4ecdf; color:va
   *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
 }
 html { scrollbar-gutter:stable; }
+#analyze:disabled {min-width:178px;gap:7px;white-space:nowrap;padding-inline:12px}
+#analyze:disabled::before {content:"";width:16px;height:10px;border:2px solid currentColor;border-radius:70% 24%;transform:rotate(-22deg);animation:loading-loop 1.5s ease-in-out infinite}
+@keyframes loading-loop {50%{transform:rotate(158deg);opacity:.65}}
+@media(max-width:540px){
+  #analyze:disabled {min-width:148px;font-size:12px;padding-inline:6px;gap:4px}
+  .toolbar:has(#analyze:disabled){flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#analyze:disabled::before{animation:none}}

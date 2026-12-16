@@ -27,12 +27,14 @@
     <a id="result-nav" href="#review" hidden><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg> Analysis</a>
     <button data-panel="recent-panel"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Recent briefs</button>
     <button data-panel="templates-panel"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Templates</button>
+    <button data-panel="guide"><svg class="icon"><use href="#i-unclear"/></svg> How it works</button>
     <div id="recent-shortcuts"></div>
     <div class="rail-art" aria-hidden="true"></div>
     <button class="settings-link" data-panel="settings-panel"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg> Settings</button>
   </nav>
 </header>
-  <dialog id="settings-panel"><div class="panel-heading"><h2>Settings</h2><form method="dialog"><button class="text-button">Close</button></form></div><label class="privacy-option"><input id="settings-mask" type="checkbox"> Mask personal details before live analysis</label><details><summary>How it works</summary><p>Paste a request, review its scope, then copy the questions or edit the brief.</p></details></dialog>
+  <dialog id="settings-panel"><div class="panel-heading"><h2>Settings</h2><form method="dialog"><button class="text-button">Close</button></form></div><h3>Appearance</h3><div id="themes" class="actions"><button class="button" data-theme="light">Light</button><button class="button" data-theme="dark">Dark</button><button class="button" data-theme="system">System</button></div>
+<h3>Privacy</h3><label class="privacy-option"><input id="settings-mask" type="checkbox"> Mask personal details before live AI requests</label><p class="help">hello@example.com → [EMAIL_1]</p><p class="help">Check emails, phone numbers, URLs and UPI IDs. Remove names and other private information yourself.</p></dialog>
   <dialog id="recent-panel" aria-labelledby="recent-title"><div class="panel-heading"><h2 id="recent-title">Recent briefs</h2><form method="dialog"><button class="text-button">Close</button></form></div>
     <p class="help">Your latest briefs in this browser.</p><div id="recent-list" class="panel-list"></div>
   </dialog>
@@ -43,13 +45,7 @@
 
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="panel-heading"><h2 id="guide-title">How it works</h2><form method="dialog"><button class="text-button">Close</button></form></div>
-  <ol>
-    <li>Paste your client’s message and choose a project type. Live analysis sends the text to your configured AI provider.</li>
-    <li>Select a requirement to check the client’s exact words. Missing decisions have no source quote.</li>
-    <li>Copy questions to your client. Confirm their replies to update the brief and tracked decisions.</li>
-    <li>Review, edit and share the brief. Your recent briefs are saved in this browser.</li>
-  </ol>
-</dialog>
+  <div id="tour"></div></dialog>
 <main class="main">
   <div class="topbar">
     <button id="rail-toggle" class="icon-button" aria-label="Toggle sidebar" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg></button>
@@ -61,7 +57,7 @@
       <div class="intake-intro">
         <canvas id="signature" width="320" height="206" aria-hidden="true"></canvas>
         <h1 id="request-title" tabindex="-1">Just paste it<span>.</span></h1>
-        <p>Turn a client message into a clear project brief.</p>
+        <p>See what your client wants and what to ask next.</p>
       </div>
       <form id="request-form">
         <div class="composer-frame">
@@ -74,10 +70,9 @@
                 <option>E-commerce</option><option>Custom</option>
               </select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
             </label>
-            <label class="mask-option" title="Mask emails, phone numbers, links and UPI IDs before analysis">
-              <input type="checkbox" id="mask-pii"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> <span>Mask details</span>
-            </label>
-            <button class="primary button" id="analyze" type="submit" hidden>Analyse <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            <button type="button" id="privacy-toggle" class="mask-option" popovertarget="privacy"><svg class="icon"><use href="#i-shield"/></svg> <span>Mask details</span></button>
+<div id="privacy" popover><label><input type="checkbox" id="mask-pii"> Mask personal details</label><p class="help">Preview sent to AI · Check for names and other private details.</p><p id="safe-preview"></p></div>
+<button class="primary button" id="analyze" type="submit" hidden><span id="analyse-label">Analyse</span> <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
           </div>
         </div>
         <div id="message-meta" class="help" hidden><span id="word-count"></span><span id="request-note"></span></div>
@@ -112,10 +107,11 @@
           <details id="score-details"><summary>Breakdown <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary><div id="score-items"></div></details></div>
         </section>
       </div>
+      <div id="next-step" class="actions"></div>
       <nav class="segment" aria-label="Analysis views">
         <a href="#review"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Scope</a>
         <a href="#scopemap"><svg class="icon" aria-hidden="true"><path d="M5 12h5V5h6m-6 7v7h6"/><circle cx="3" cy="12" r="2"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/></svg> ScopeMap</a>
-        <a href="#questions"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg> Questions <span id="open-total"></span></a><a href="#preview"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Brief</a>
+        <a href="#questions"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg> Questions <span id="open-total"></span></a><a href="#changes"><svg class="icon"><use href="#i-layers"/></svg> Changes</a><a href="#preview"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Brief</a>
       </nav>
       <section id="scopemap" hidden aria-label="ScopeMap">
         <h2 class="sr-only" id="scopemap-title" tabindex="-1">ScopeMap</h2>
@@ -123,7 +119,7 @@
           <div class="layouts"><button id="mind" aria-pressed="true">Mind Map</button><button id="tree" aria-pressed="false">Dependency Tree</button></div>
           <select id="map-view" aria-label="Filter scope"></select>
           <input id="map-search" type="search" aria-label="Search requirements" placeholder="Search requirements">
-          <button id="branches">Expand all</button>
+          <button id="map-plan">Dependencies</button><button id="branches">Expand all</button>
           <button id="wide" aria-label="Expand workspace" title="Expand workspace"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
         </div>
         <div class="map-stage">
@@ -174,6 +170,7 @@
         <textarea id="client-message" rows="4" readonly hidden aria-label="Questions to copy"></textarea>
         <ol id="questions"></ol>
       </section>
+      <section id="changes" hidden><h2 id="changes-title" tabindex="-1">Impact preview</h2><div id="impact"></div></section>
       <section id="preview" hidden>
         <div class="panel-heading">
           <div><h2 id="preview-title" tabindex="-1">Project brief</h2><p class="help" id="draft-state"></p></div>
@@ -187,6 +184,7 @@
         </div>
         <p id="draft-notice" role="status" hidden>Details changed. Your edits are preserved. Choose Use generated brief to review the update.</p>
         <p class="help" id="export-status" role="status"></p>
+        <div class="actions"><button id="checks" class="text-button">Acceptance criteria</button><button id="sync" class="text-button">Calendar & reminders</button></div>
         <article id="document" aria-label="Editable project brief"></article>
         <textarea id="draft" rows="26" hidden spellcheck="true" aria-label="Brief Markdown"></textarea>
       </section>
@@ -194,5 +192,25 @@
   </div>
 </main>
 <div id="copy-feedback" role="status" hidden></div>
+<dialog id="tool"><div class="panel-heading"><h2 id="tool-title"></h2><form method="dialog"><button class="text-button">Close</button></form></div><div id="tool-body"></div></dialog>
+<button class="icon-button primary" id="chat-launch" hidden aria-label="Open ScopeChat" aria-expanded="false" aria-controls="chat"><svg class="icon"><use href="#i-message"/></svg></button>
+<aside id="chat" aria-label="ScopeChat" hidden>
+  <header class="chat-head">
+    <svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>
+    <div><h3>ScopeChat</h3><span id="chat-project"></span></div>
+    <button id="chat-size" class="icon-button" aria-label="Full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+    <button id="chat-close" class="icon-button" aria-label="Close ScopeChat" title="Close"><svg class="icon" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+  </header>
+  <div id="thread" role="log" aria-live="polite"></div>
+  <div class="chat-foot">
+    <div id="chat-tools" hidden></div>
+    <form id="ask">
+      <button type="button" id="chat-more" class="icon-button" aria-expanded="false" aria-controls="chat-tools" aria-label="Project actions" title="Project actions"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+      <textarea id="ask-text" maxlength="3000" rows="1" placeholder="Ask about this project…" aria-label="Ask about this project"></textarea>
+      <button type="submit" id="chat-send" class="icon-button primary" aria-label="Send message" title="Send message" disabled><svg class="icon" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    </form>
+    <small>AI suggestions · Check details before sharing</small>
+  </div>
+</aside>
 </body>
 </html>

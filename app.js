@@ -1,3 +1,5 @@
+import {loadingSequence,readProviderResponse} from "./shared.mjs";
+import {studio, blockers} from "./studio.mjs";
 import { allQuestions, readinessWithAnswers, applyDomainRules, maskPII, validEntry, composeBrief } from "./shared.mjs";
 import { linkedQuestion, requirementId, decisionId, questionId, restoreScope, recordScopeEvent, confirmedAnswers, projectScope, recentEntry, confirmReply, currentReply, assessReply, relatedReplies } from "./scope-data.mjs";
 import {checkReply} from "./verification.mjs";
@@ -96,16 +98,16 @@ function drawSignature() {
   const canvas = byId("signature");
   const ctx = canvas.getContext("2d");
   ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(-0.28);
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 24; i++) {
-    const t = i / 23;
-    ctx.strokeStyle = "hsl(161 74% " + (18 + 24 * t) + "%)";
+  ctx.rotate(-0.21);
+  ctx.lineWidth = 1.65;
+  for (let i = 0; i < 41; i++) {
+    const t = i / 40;
+    ctx.strokeStyle = "hsl(153 55% " + (24 + 35 * t) + "%)";
     ctx.beginPath();
     for (let j = 0; j <= 300; j++) {
       const a = 2 * Math.PI * j / 300;
-      const x = (91 + 24 * t) * Math.cos(a);
-      const y = 52 * Math.sin(2 * a + t * 1.5) + 27 * Math.sin(a);
+      const x = (128 + 24 * t) * Math.cos(a);
+      const y = 52 * Math.sin(2 * a + (t - .5) * .86) + 23 * (2*t-1) * Math.sin(a);
       ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -113,7 +115,7 @@ function drawSignature() {
 }
 drawSignature();
 
-const screens = ["request", "review", "scopemap", "questions", "preview"];
+const screens = ["request", "review", "scopemap", "questions", "changes", "preview"];
 let analyzedRequest = "";
 let analyzedDomain = "";
 let analyzedType = "";
@@ -142,7 +144,7 @@ function saveRecent() {
     localStorage.setItem(recentKey, JSON.stringify([entry, ...others].slice(0, 10)));
     renderShortcuts();
   } catch {
-    // The current analysis stays available when browser storage is full or disabled.
+    notify("Browser storage unavailable. Changes are only available in this tab.");
   }
 }
 
@@ -174,6 +176,19 @@ function openRecent(entry) {
   analyzedType = entry.type;
   setType(entry.type);
   analysis = entry.analysis.readinessBreakdown ? entry.analysis : applyDomainRules(entry.analysis,entry.request,entry.domain,entry.type);
+  const booking=analysis.readinessBreakdown.decisions.find(d=>d.id==="booking");
+  if(booking?.status==="settled"){
+    const updated=applyDomainRules(analysis,entry.request,entry.domain,entry.type);
+    const revised=updated.readinessBreakdown.decisions.find(d=>d.id==="booking");
+    if(revised&&revised.status!=="settled"){
+      booking.status=revised.status;
+      if(!allQuestions(analysis).some(q=>q.id==="booking")){
+        const q=allQuestions(updated).find(q=>q.id==="booking");
+        if(q)(analysis.scopeQuestions??=[]).push(q);
+      }
+      analysis.readinessBreakdown=readinessWithAnswers(analysis,[]);
+    }
+  }
   renderAnalysis(entry, new Set(entry.approvals));
   generatedBrief = buildBrief();
   draft.value = entry.edited ?? generatedBrief;
@@ -299,6 +314,19 @@ function showDetails(box,n){
   if(n.origin==="domain_rule")box.append(messageLine("Source · Project rules"));
   if(n.origin==="ai"||n.origin==="suggestion")box.append(messageLine(n.origin==="ai"?"Source · AI suggestion":"Suggested layout"));
   if(n.detail)box.append(messageLine(n.detail));
+  if(n.affects?.length)box.append(detailField("May affect",n.affects.map(id=>graph.nodes.get(id).label).join(", ")));
+  if(n.type==="requirement"&&n.state==="confirmed"&&n.origin!=="agreement")box.append(criteriaButton(n.id));
+  const open=blockers(graph,n.id);
+  if(open.length){
+    const group=element("details","");
+    group.append(element("summary","","What is blocking this? · "+open.length),messageLine("Related open decisions · inferred links need review"));
+    for(const child of open){
+      const b=element("button","text-button",child.label+" · "+(graph.parents.get(child.id)?.length||1)+" linked");
+      b.onclick=()=>openWording([child.id]);
+      group.append(b);
+    }
+    box.append(group);
+  }
   if(n.total)box.append(messageLine(n.open+" of "+n.total+" decisions open"));
   if(n.state!=="neutral"&&n.type==="requirement")box.append(messageLine(explanation(n)));
   for(const index of n.qs){
@@ -435,8 +463,10 @@ function buildRows() {
     items.push({item, index, key, q, answer, kind:answer ? "confirmed" : kind});
   }
   analysis.findings.forEach((item,index) => {
-    if (item.kind !== "excluded") add(item, item.kind, index, requirementId(item));
+    if (item.kind !== "excluded"&&graph?.nodes.get(requirementId(item))?.state!=="excluded") add(item, item.kind, index, requirementId(item));
   });
+  for(const n of graph.nodes.values())if(n.origin==="agreement"&&n.state==="confirmed")
+    add({label:n.label,kind:"agreement",reason:n.detail},"confirmed",-1,n.id);
   for (const item of analysis.missing) add(item, "missing", -1, decisionId(item.id));
   for (const [q,question] of questions.entries()) {
     if (linked.has(q)) continue;
@@ -501,7 +531,7 @@ function selectRow(row, interactive = false) {
   if (!row) return;
   const {item,index,answer,q} = row;
   const question = allQuestions(analysis)[q];
-  const sourceLabel = answer ? "Confirmed by client" : {confirmed:"Requested by client", unclear:"Needs clarification", missing:"Missing decision"}[category];
+  const sourceLabel = item.kind==="agreement"?"Approved revision":answer ? "Confirmed by client" : {confirmed:"Requested by client", unclear:"Needs clarification", missing:"Missing decision"}[category];
   panel.append(element("p","eyebrow",sourceLabel),element("h3","",shortBullet(item.label)));
   if (index >= 0) {
     const quote = detailField("Original wording", "“" + item.quote + "”");
@@ -529,6 +559,21 @@ function selectRow(row, interactive = false) {
     panel.append(field);
   } else if (category === "unclear") {
     panel.append(messageLine("Ask the client to explain this wording before including it in the brief."));
+  }
+  if(item.kind==="confirmed"){
+    const related=blockers(graph,row.key);
+    if(related.length){
+      const details=element("details","");
+      details.append(element("summary","",related.length+" related open decisions"),
+        messageLine("Inferred from wording · check before quoting"));
+      for(const child of related){
+        const b=element("button","text-button",child.label);
+        b.onclick=()=>openWording([child.id]);
+        details.append(b);
+      }
+      panel.append(details);
+    }
+    panel.append(criteriaButton(row.key));
   }
   if (!reducedMotion.matches) panel.animate([{opacity:.35, transform:"translateY(5px)"}, {opacity:1, transform:"none"}],230);
   if (interactive && matchMedia("(max-width: 760px)").matches) {
@@ -634,6 +679,8 @@ function syncReplies(index, message) {
   renderScope();
   refreshDraft();
   saveRecent();
+  tools.next();
+  if(!byId("chat").hidden)tools.thread();
   notify(message + (!byId("draft-notice").hidden ? " · Your edited brief is preserved" : ""));
 }
 
@@ -851,6 +898,7 @@ function renderTechnicalDecisions() {
 
 function renderAnalysis(entry, previousApprovals) {
   // Older saved briefs may have an unlimited list. Keep their replies accessible in Scope.
+  tools.load(analysis);
   analysis.scopeQuestions ??= [];
   if (analysis.questions.length > 7) analysis.scopeQuestions.unshift(...analysis.questions.splice(7));
   for (const finding of analysis.findings) {
@@ -898,9 +946,22 @@ function plainQuestion(value) {
 }
 
 function buildBrief() {
-  return composeBrief(analysis, confirmedAnswers(analysis,scope), analysis.suggestions.filter((_,i)=>suggestionFields[i].checked));
+  return composeBrief(analysis, confirmedAnswers(analysis,scope), analysis.suggestions.filter((_,i)=>suggestionFields[i].checked))+tools.markdown();
 }
 
+const nextLoadingWord = loadingSequence();
+const analyseLabel = byId("analyse-label");
+let loadingTimer;
+function showLoading(messages = []) {
+  clearTimeout(loadingTimer);
+  if (!pending) return;
+  const special = messages.length > 0;
+  analyseLabel.textContent = (special ? messages.shift() : nextLoadingWord()) + "…";
+  if (!reducedMotion.matches) analyseLabel.animate(
+    [{opacity:.35,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],
+    {duration:230,easing:"ease-out"});
+  loadingTimer = setTimeout(() => showLoading(messages), special ? 1600 : 3000 + Math.random()*1000);
+}
 async function analyzeLive(request, industryOverride, projectType) {
   if (location.protocol === "file:") {
     throw new Error("Start the BriefReady server and open its local address to use live analysis.");
@@ -910,14 +971,18 @@ async function analyzeLive(request, industryOverride, projectType) {
   try {
     response = await fetch("/api/analyze", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept:"application/x-ndjson, application/json" },
       body: JSON.stringify({ request, industryOverride, projectType }),
     });
   } catch {
     throw new Error("BriefReady could not reach its server. Please try again.");
   }
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  const result = await readProviderResponse(response,event=>{
+      const words = event.reason === "busy" ? ["High demand"] : event.reason === "timeout" ? ["Taking longer"] : [];
+      showLoading([...words,"Switching models","Retrying"]);
+      byId("analysis-status").textContent = "Switching to a backup model…";
+  });
+  if (!response.ok || result.error) throw new Error(result.error);
   return result;
 }
 
@@ -932,7 +997,12 @@ function setPending(value) {
   domainSelect.disabled = value;
   byId("load-hospital").disabled = value;
   analyzeButton.querySelector(".icon").toggleAttribute("hidden", value);
-  analyzeButton.firstChild.nodeValue = value ? "Analysing…" : "Analyse ";
+  if (value) showLoading();
+  else {
+    clearTimeout(loadingTimer);
+    analyseLabel.textContent = "Analyse";
+  }
+  byId("analysis-status").classList.toggle("sr-only",value);
   byId("request-form").setAttribute("aria-busy",String(value));
   byId("recent-shortcuts").inert = value;
   byId("result-nav").inert = value;
@@ -977,7 +1047,9 @@ function renderDocument() {
       checkbox.setAttribute("aria-label",body);
       checkbox.onchange = () => {
         marker = checkbox.checked ? "- [x] " : "- [ ] ";
+        const synced=draft.value===generatedBrief;
         commit();
+        if(tools.toggleCriterion(body,checkbox.checked)&&synced)generatedBrief=buildBrief();
         saveRecent();
       };
       row.append(checkbox);
@@ -1003,9 +1075,10 @@ function renderDocument() {
 
 function updateDraftControls() {
   const edited = draft.value !== generatedBrief;
-  byId("draft-state").textContent = edited ? "Edited by you" : "Select text to edit it inline";
+  const version=analysis?.workspace?.versions?.at(-1);
+  byId("draft-state").textContent = version?.text===draft.value?"Approved v"+analysis.workspace.versions.length:edited ? "Edited by you" : "Select text to edit it inline";
   byId("reset-draft").hidden = !edited;
-  byId("restore-draft").hidden = !previousEdits || edited;
+  byId("restore-draft").hidden = !previousEdits || previousEdits===draft.value;
 }
 
 function refreshDraft() {
@@ -1057,8 +1130,6 @@ message.addEventListener("keydown", event => {
 });
 byId("copy-source").onclick=()=>copyText(analyzedRequest);
 byId("copy-analysis").onclick=()=>{refreshDraft();copyText(draft.value);};
-byId("settings-mask").onchange=e=>{byId("mask-pii").checked=e.target.checked;};
-byId("mask-pii").onchange=e=>{byId("settings-mask").checked=e.target.checked;};
 byId("menu-toggle").onclick=()=>{
   const open=byId("workspace-nav").classList.toggle("menu-open");
   byId("menu-toggle").setAttribute("aria-expanded",String(open));
@@ -1086,6 +1157,7 @@ function showScreen() {
   byId("scope-panel").hidden = screen !== "review";
   byId("questions-panel").hidden = screen !== "questions";
   map.show(screen==="scopemap");
+  tools.show(screen);
   for (const a of document.querySelectorAll(".segment a")) {
     if (a.hash === "#"+screen) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
   }
@@ -1098,7 +1170,7 @@ function showScreen() {
   }
   byId("preview").hidden = screen !== "preview";
   byId("open-brief").hidden = screen === "preview";
-  byId("crumb-current").textContent = {request:"New brief", review:"Analysis", scopemap:"ScopeMap", questions:"Questions", preview:"Project brief"}[screen];
+  byId("crumb-current").textContent = {request:"New brief", review:"Analysis", scopemap:"ScopeMap", questions:"Questions", changes:"Changes", preview:"Project brief"}[screen];
   document.querySelector(".segment").style.setProperty("--tab",screens.indexOf(screen)-1);
   if (screen === "preview") {
     refreshDraft();
@@ -1220,6 +1292,7 @@ byId("request-form").addEventListener("submit", async (event) => {
         if (suggestionFields[index].checked) previousApprovals.add(suggestion);
       }
     }
+    const priorWorkspace=analysis?.workspace;
     const savedEdits = draft.value !== generatedBrief ? draft.value : null;
     analyzedRequest = request;
     analyzedDomain = industryOverride;
@@ -1237,6 +1310,7 @@ byId("request-form").addEventListener("submit", async (event) => {
       questions,
       pages: nextAnalysis.pages ?? [],
     };
+    analysis.workspace=prior?.analysis.workspace ?? analysis.workspace ?? (sameRequest ? priorWorkspace : undefined);
     previousEdits = prior?.previousEdits ?? (sameRequest ? previousEdits : "");
     renderAnalysis(prior ?? (sameRequest ? {scope} : undefined), previousApprovals);
     generatedBrief = buildBrief();
@@ -1271,7 +1345,7 @@ byId("reset-draft").addEventListener("click", () => {
   else draft.focus();
 });
 byId("restore-draft").addEventListener("click", () => {
-  draft.value = previousEdits;
+  [draft.value,previousEdits]=[previousEdits,draft.value];
   updateDraftControls();
   exportStatus.textContent = "";
   saveRecent();
@@ -1342,6 +1416,22 @@ byId("download").addEventListener("click", () => {
   exportStatus.textContent = "Markdown download started.";
 });
 
+function criteriaButton(id){
+  const b=element("button","text-button","Acceptance criteria →");
+  b.onclick=()=>tools.checks(id);
+  return b;
+}
+const tools=studio({
+  get:()=>({request:analyzedRequest,answers:confirmedAnswers(analysis,scope),draft:draft.value}),
+  save:saveRecent,copy:copyText,reply:replyForm,
+  graph:()=>graph,inspect:id=>map.inspect(id),redraw:()=>{refreshGraph(true);renderScope();},
+  adopt:text=>{
+    if(text!==draft.value)previousEdits=draft.value;
+    draft.value=text;updateDraftControls();renderDocument();
+    byId("draft-notice").hidden=true;
+  },
+  refresh:()=>{refreshDraft();renderDocument();}
+});
 renderShortcuts();
 updateRequestHint();
 window.addEventListener("hashchange", showScreen);
