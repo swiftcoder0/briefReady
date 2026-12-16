@@ -1,53 +1,201 @@
+<p align="center">
+  <img src="docs/images/briefready.svg" width="100%" alt="BriefReady — Know what to build before you quote. Booking is confirmed. Which slots? Who approves?"/>
+</p>
+
+<p align="center">
+  <a href="https://briefready-pi-lilac.vercel.app/#request"><strong>Open BriefReady ↗</strong></a> &nbsp; · &nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
+  <a href="#workspace">Product tour</a> &nbsp; · &nbsp;
+  <a href="#live-analysis">AI setup</a> &nbsp; · &nbsp;
+  <a href="#deployment">Deploy</a>
+</p>
+
+<p align="center">
+  <img alt="Node.js 22.17 or newer" src="https://img.shields.io/badge/Node.js-22.17%2B-09644c?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white"/>
+  <img alt="Vanilla JavaScript" src="https://img.shields.io/badge/Vanilla-JavaScript-183f36?style=flat-square&amp;logo=javascript"/>
+  <img alt="Zero npm dependencies" src="https://img.shields.io/badge/npm_dependencies-0-09644c?style=flat-square"/>
+  <img alt="Two offline demos" src="https://img.shields.io/badge/Offline_demos-2-183f36?style=flat-square"/>
+</p>
+
 # BriefReady
 
-Paste a client's message, review the evidence for each requirement, and copy the unanswered questions or an editable Markdown brief.
+**BriefReady helps freelancers and agencies turn a client message into a project brief they can price, discuss and revise.** Paste a chat or email, check each requirement against the client's words, then copy the questions you need answered before quoting.
 
-## Run locally
+> “I need a modern hospital website with hospital information and doctor details. I also want patients to book appointments. Please complete it as soon as possible.”
 
-Use Node.js 22.17 or later and a current browser. From the project folder, run:
+The client has asked for booking. A request form and a live calendar could both meet that description. **Which one are you pricing?**
+
+| Signal | What BriefReady surfaces | What to do next |
+| :--- | :--- | :--- |
+| 🟢 Confirmed | Hospital information, doctor profiles, appointment booking | Check the highlighted wording. |
+| 🟡 Unclear | “Modern” and “as soon as possible” | Ask for a reference site and a launch date. |
+| 🔴 Missing | How bookings are confirmed | Ask whether patients pick a live slot or wait for staff approval. |
+
+## Quick start
+
+You need **Git**, **Node.js 22.17+** with npm, and a modern browser. The demos need no API key, package installation or build step.
 
 ```sh
+git clone https://github.com/swiftcoder0/briefReady.git
+cd briefReady
 npm start
 ```
 
-Open [BriefReady on your computer](http://127.0.0.1:3000/). The browser loads JavaScript modules and domain data from the server. No dependency installation or build step is needed.
+Open **[http://127.0.0.1:3000](http://127.0.0.1:3000/)**. Keep the terminal running and press `Ctrl+C` to stop.
 
-**Demo:** Templates → Clinic website → Analyse. The hospital template works the same way. With Website selected and automatic industry detection, both examples run without an AI key. Changing the example text, project type or domain can switch to live analysis.
+1. Choose **Try an offline example → Hospital website** or **Clinic website**.
+2. Keep the original text, **Website** type and automatic industry detection. Click **Analyse**.
+3. In **Scope**, select a requirement to find its wording. Open **ScopeMap** to see what still needs a decision.
+4. Go to **Questions → Copy unanswered**. When the client replies, check the answer and confirm the resolution. Open **Brief** to edit or download Markdown.
 
-## Live analysis and privacy
+> [!TIP]
+> A custom message or a changed template needs [live analysis](#live-analysis). If port 3000 is busy, set `HOST=127.0.0.1` and `PORT=3175` in `.env`, then restart and open [port 3175](http://127.0.0.1:3175/).
 
-Add a server-side key to the ignored local `.env` file or set an environment variable. Restart the server after changing configuration.
+## Workspace
 
-| Setting | Behaviour |
-|---|---|
-| `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Enables Google's Gemini API. Default model is `gemini-3.1-flash-lite`. The default configuration can retry temporary provider failures using `gemini-3.5-flash`. Set `GEMINI_MODEL` to select another model. |
-| `OPENAI_API_KEY` | Enables OpenAI's Responses API when no Gemini key is set. The configured default is `gpt-6.1-terra`. Override with `OPENAI_MODEL`. |
+### 🔎 Review the evidence
 
-Live analysis sends the request to the selected external service. The optional masking switch replaces detected email addresses, phone numbers, links and UPI handles before transmission. The resulting analysis and saved request use placeholders. Names, addresses and other sensitive free text can remain. Recent briefs are stored in this browser's localStorage, with a limit of ten and a Delete control.
+Select a finding to compare it with the original request. Explicit exclusions stay separate from the work to do. Optional suggestions need approval before they enter the deliverables checklist.
 
-## Review and export
+![Hospital demo showing the highlighted client request, readiness breakdown and source wording for hospital information](docs/images/analysis.png)
 
-Click a finding or page to see its source wording. Review Missing details and the readiness score, then use Questions → Copy unanswered to ask the client about unresolved decisions. The Questions tab and both copy actions use up to seven questions. Additional decisions stay in Scope. Use Add client reply in Scope or expand a question in Questions. Enter the answer, select Check reply and review the evidence before selecting Confirm resolution. Reopen question restores its original status. Record approval for optional suggestions before including them as deliverables. Open Brief to edit text inline, review the checklist, copy the brief or download Markdown. Proposed page layouts are identified separately within the pages section.
+### 🗺️ Explore ScopeMap
 
-## Architecture and deployment
+Switch between **Mind Map** and **Dependency Tree**. Search, collapse branches or open **Dependencies** to rank unresolved decisions by affected requirements, tracked status and question order. You can add a manual idea or link a decision yourself.
 
-Vanilla HTML, CSS and browser JavaScript serve a small, single-user workflow. Native Node HTTP and fetch keep the API key on the server and make the verification logic testable without a framework, SDK or database. Codex assisted with implementation and tests. Google Gemini and OpenAI are runtime services for live analysis.
+![ScopeMap showing confirmed appointment booking linked to three open decisions about workflow, cancellations and doctor schedules](docs/images/scopemap.png)
 
-- `index.html`, `app.js`, `styles.css` implement intake, review, saved briefs and editing.
-- `server.mjs` handles static assets, provider requests, schema validation, quote offsets, negation, deadlines, conflicts and rate limiting.
-- `domains.json` defines decision slots for General, Healthcare, E-commerce and Education plus project-type modifiers. `shared.mjs` applies these rules and handles masking, history validation and Markdown generation.
+In this demo, **appointment booking is confirmed and three related decisions are open**. The map keeps both facts visible. A link alone never settles a decision.
 
-## Deploy to Production
+**Readiness** is the percentage of applicable tracked decisions that are settled, rounded to the nearest whole number. Here, 1 of 12 rounds to 8%. Open **Breakdown** to inspect the count. Extra map nodes and follow-up questions don't increase it.
 
-On Render, Railway, Fly.io or a VPS, use Node 22.17 or later, start command `node server.mjs`, and health check `GET /api/health`. Configure a provider key as a host secret for live analysis. Demos and health checks work without credentials. See [.env.example](.env.example).
+### 💬 Work through a project
+
+| Tool | What you can do |
+| :--- | :--- |
+| **Questions** | Copy up to seven priority questions. Record a reply, choose **Check reply**, review the evidence and select **Confirm resolution**. Reopen a question if the answer changes. |
+| **ScopeChat** | Ask about the current project, for example “What should I clarify before quoting for booking?” Use the expanded chat for longer conversations. |
+| **ScopeCheck** | Open **Acceptance criteria** on a deliverable and review what the client should be able to test at handover. |
+| **ScopeGuard** | Use **Changes** to compare a new request with an agreed version, preview its impact and review revisions before approval. |
+| **Brief** | Edit the brief, review the checklist, distinguish requested pages from proposed layouts, then copy or download Markdown. |
+| **ScopeSync** | In **Brief → Calendar & reminders**, preview a milestone, save it locally, export an `.ics` file or connect Google Calendar. |
+
+<details>
+<summary><strong>Example · The client now wants real-time booking</strong></summary>
+
+1. In **Changes**, save the agreed appointment request form as a baseline.
+2. Paste the new request and preview the impact. Check suggested matches carefully. Wording and topic overlap can produce incorrect matches.
+3. Choose **Include** or **Decline** for each change. Select the requirement it replaces and remove superseded wording from the revised agreement.
+4. Review the complete text before approving. Approval updates the working brief and map. Version history retains the previous text, and the original request remains available.
+
+Check any flagged acceptance criteria separately. A revision does not rerun analysis. Verify outstanding answers in **Questions**.
+
+</details>
+
+## Live analysis
+
+Copy the example **once** if you don't already have a `.env` file. Run the command for your shell in the repository root.
+
+**Windows PowerShell**
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+**macOS / Linux**
+
+```sh
+cp -n .env.example .env
+```
+
+Open `.env` in your editor and set `GEMINI_API_KEY` to your own key from [Google AI Studio](https://aistudio.google.com/apikey). Save, restart with `npm start`, then paste a new request. Live calls use your provider's quota.
+
+```text
+Build a pottery studio website with a public class timetable.
+No online payments. Deliver ASAP.
+```
+
+Check that payments stay excluded and the deadline still needs a date.
+
+<details>
+<summary><strong>Provider defaults, retries and overrides</strong></summary>
+
+| Task | Default model | Fallback |
+| :--- | :--- | :--- |
+| Gemini analysis | `gemini-3.1-flash-lite` | `gemini-3.5-flash` on eligible failures |
+| ScopeChat | `gemini-3.5-flash-lite` (10 s) | `gemini-3.1-flash-lite` (12 s) |
+| OpenAI analysis | `gpt-6.1-terra` | Used when only `OPENAI_API_KEY` is configured |
+
+These are configured IDs. Availability depends on your account. OpenAI access hasn't been verified here. `GOOGLE_API_KEY` is an alias for the Gemini key. Set `GEMINI_MODEL` or `OPENAI_MODEL` to override the relevant default. A custom Gemini model can disable automatic fallback.
+
+ScopeChat and AI-assisted reply verification require Gemini. Simple replies can be checked locally. If chat generation fails, common questions may receive a labelled local summary. **Stop** discards a pending response in the browser. The provider may still process the request.
+
+</details>
+
+## Privacy and storage
+
+- **Keys** belong in the ignored `.env` file or your host's secret settings. Never put a provider key in browser code or commit it.
+- **Live analysis** sends text to an external provider. Masking replaces detected emails, phone numbers, links and UPI handles with placeholders. Names, addresses and sensitive free text can remain. Review the text before sending.
+- **Recent briefs** stores up to ten projects in this browser's `localStorage`, including chat history, versions, milestones and invited addresses. Export important briefs before clearing site data. Delete projects on shared devices.
+- **Public deployments** have no built-in sign-in. Anyone with access can consume your provider quota. Add access controls and usage limits appropriate to your deployment.
+
+<details>
+<summary><strong>Optional Google Calendar setup</strong></summary>
+
+Open Brief → Calendar & reminders. Confirm a local date and preview the milestone. Save locally or export an .ics file with a stable UID. A Google draft link creates an independent event. To support linked events, enable Google Calendar API, configure consent and create a Google OAuth web client with the exact app origins (including the local port). Set `GOOGLE_CALENDAR_CLIENT_ID` on the server and restart. Only the public web ID is exposed by GET /api/calendar. Never supply a client secret here.
+
+Connect Google Calendar and explicitly create the event. Google access tokens are held in browser memory. ScopeSync requests calendar.events.owned and writes to the primary calendar. Select the saved milestone in Changes, choose its new time and opt in to updating Google on approval. Otherwise the update stays local until explicitly synced. Updates use the prior ETag to avoid overwriting external changes. There is no background worker or incoming sync. If Google rejects an update, review the remote event before retrying. Milestones, invited addresses, approved versions and chat history are stored locally with the ten recent projects. Clear unneeded projects on shared devices.
+
+See [Google browser consent](https://developers.google.com/identity/oauth2/web/guides/use-token-model) and [Google Calendar events](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert).
+
+</details>
+
+## Architecture
+
+The browser handles editing, local history and the interactive HTML/SVG map. Node's built-in HTTP server, `fetch` and test runner keep provider credentials on the server and let contributors run the app without installing a framework, SDK or database.
+
+```mermaid
+flowchart LR
+  A[Client message] --> B{Input}
+  B -->|Unchanged demo| C[Local example]
+  B -->|Custom request| D[Node API]
+  D --> E[Gemini or OpenAI]
+  E --> F[Validate structure and quotes]
+  F --> G[Scope and decisions]
+  C --> G
+  G --> H[ScopeMap and questions]
+  H --> I[Editable brief]
+  I --> J[Markdown export]
+```
+
+| Start here | Responsibility |
+| :--- | :--- |
+| [index.html](index.html) · [app.js](app.js) · [styles.css](styles.css) | Intake, analysis, questions, saved projects and brief editor |
+| [server.mjs](server.mjs) · [api/](api/) | Node server, provider calls, validation, request limits and Vercel endpoints |
+| [domains.json](domains.json) · [shared.mjs](shared.mjs) | General, Healthcare, E-commerce and Education rules, project-type modifiers, masking and Markdown |
+| [verification.mjs](verification.mjs) · [scope-data.mjs](scope-data.mjs) | Reply checks and decision state |
+| [map-model.mjs](map-model.mjs) · [scope-map.mjs](scope-map.mjs) · [map.css](map.css) | Graph construction, layout, navigation and styles |
+| [studio.mjs](studio.mjs) · [calendar.mjs](calendar.mjs) | Chat, changes, acceptance criteria and calendar workflows |
+| [tests/](tests/) | Fixtures, automated checks, browser scenarios and live smoke test |
+
+## Deployment
+
+**Vercel** · Import the repository, configure the Gemini key as a project secret and deploy with [vercel.json](vercel.json). The build runs `node build-static.mjs` to copy frontend assets into `dist/`. Keep the [API functions](api/) alongside the frontend. Serving only `dist/` leaves live analysis unavailable.
+
+**Node host** · On Render, Railway, Fly.io or a VPS, use Node 22.17 or later, start command `node server.mjs`, and health check `GET /api/health`. Configure a provider key as a host secret for live analysis. Demos and health checks work without credentials. See [.env.example](.env.example).
 
 The default listener is 127.0.0.1:3000. Setting `PORT` uses the assigned port and defaults to 0.0.0.0. Set `HOST=127.0.0.1` to keep a custom local port private.
 
+<details>
+<summary><strong>Reverse proxies, allowed origins and rate limits</strong></summary>
+
 For HTTPS behind a reverse proxy, restrict direct backend access, configure the proxy to overwrite `X-Forwarded-Host` and `X-Forwarded-Proto` with the public authority and scheme, and set `TRUST_PROXY=1`. Forwarded headers are ignored by default. Origin comparisons include scheme and port. To allow an additional frontend origin, set `ALLOWED_ORIGINS` to a comma-separated list of exact origins. The analysis endpoint handles browser preflight for JSON POST requests.
 
-The analysis endpoint allows 15 requests per minute per IP per process. With `TRUST_PROXY=1`, configure the trusted ingress to overwrite incoming `X-Forwarded-For` with a chain beginning with the actual client IP. The server uses the first entry, falling back to the socket peer if that entry is absent or invalid. With proxy trust disabled it always uses the socket peer. Public deployments have no built-in user authentication.
+The analysis endpoint allows 15 requests per minute per IP per process. With `TRUST_PROXY=1`, configure the trusted ingress to overwrite incoming `X-Forwarded-For` with a chain beginning with the actual client IP. The server uses the first entry, falling back to the socket peer if that entry is absent or invalid. With proxy trust disabled it always uses the socket peer.
 
-## Verification
+</details>
+
+## Testing
 
 ```sh
 node --check server.mjs
@@ -56,11 +204,7 @@ node --check shared.mjs
 npm test
 ```
 
-The native Node suite uses 54 deterministic fixtures, including normal and vague requests, exclusions, domain coverage, Hinglish, masking and API errors. Run `npm test` for current results, including calendar concurrency, dependency ranking and revision tests.
-
-To test actual generation with your configured key, run `node tests/live-smoke.mjs`. This starts a temporary local server and sends one synthetic project request to its API. Provider retries can make additional upstream calls. The smoke test is separate from npm test. The Gemini primary returned HTTP 200 during verification. The fallback returned HTTP 200 on a direct JSON generation probe. OpenAI model access was not verified.
-
-## Three Tracked Improvements & Measured Metrics
+**Verified on Node 22.17.1** · 159 passed · 0 failed · 0 skipped
 
 | Improvement | Result on deterministic fixtures |
 | --- | --- |
@@ -68,28 +212,26 @@ To test actual generation with your configured key, run `node tests/live-smoke.m
 | Negation and deadline checks | 0 negated items confirmed and 0 vague deadlines marked clear |
 | Approval before inclusion | 0 unapproved suggestions in the deliverables checklist |
 
-## Tools, Models & AI Assistance Disclosure
+These measurements cover the repository's deterministic fixtures. A matching quote proves that the words appear in the message. Rules can still misread complex paraphrases, repeated phrases or negation. Check the surrounding text before sending a quote or agreement.
 
-Node 22 supplies the HTTP server, provider fetch calls and native test runner, keeping deployment free of external npm dependencies. Vanilla JavaScript handles the three views directly in the browser so the same server can deliver the UI without a frontend build step.
+<details>
+<summary><strong>Optional browser and live API checks</strong></summary>
 
-Codex assisted with implementation and verification. Live analysis sends the submitted text to the configured Gemini or OpenAI model listed above for a structured draft. The Hospital and Clinic demos use local fixtures. Deterministic checks validate the model output before rendering.
+```sh
+node tests/map-browser.mjs analysis mind studio
+node tests/live-smoke.mjs
+```
 
-## Interpretation limits
+The browser harness uses isolated Chrome profiles. Set `CHROME_PATH` if Chrome is outside the default Windows location. Assistant replies in browser tests are synthetic. Calendar unit tests simulate responses and send no invitations.
 
-A matching quote establishes where the text came from. Keyword rules can miss paraphrases, select the first repeated phrase, or attach a negation to the wrong item in a complex clause. Website readiness counts seven decisions plus applicable industry decisions. Open Decision breakdown to see which are settled. Confirming a client reply settles its linked decision. Reopening the question restores the previous status. Extra follow-ups such as browser support do not affect the percentage. The score measures coverage, not the quality of the replies. The fixtures measure known cases and do not establish accuracy on arbitrary client messages. Read the surrounding text before quoting or sending the brief.
+The live smoke test starts a temporary server and sends one synthetic pottery studio request to the configured provider. Retries may use additional quota.
 
-## Reviewing and approving a change
+</details>
 
-Open Changes and save a baseline only after client agreement. Paste the new request and preview the impact. Suggested matches use wording and topic overlap and can be wrong. For each item choose Include or Decline, select any original requirement it replaces, and put the exact agreed wording in the revised text. Remove superseded wording from that text. Approve only after reviewing the complete agreement. Approval updates the working brief and the map. Version history keeps the previous text and the original request stays available. Review flagged acceptance criteria separately.
+## Tools, models and AI assistance
 
-ScopeMap → Dependencies ranks open decisions by affected requirements, tracked status and question order. Link a requirement to a decision or add a manual idea. User links and inferred links do not settle decisions. An agreement revision is not a fresh AI analysis. Verify outstanding answers through Questions.
+Codex assisted with implementation and testing. Gemini and OpenAI provide structured drafts in live analysis. The Hospital and Clinic demos use local examples. The screenshots above show the Hospital demo.
 
-## ScopeSync
+---
 
-Open Brief → Calendar & reminders. Confirm a local date and preview the milestone. Save locally or export an .ics file with a stable UID. A Google draft link creates an independent event. To support linked events, enable Google Calendar API, configure consent and create a Google OAuth web client with the exact app origins (including the local port). Set `GOOGLE_CALENDAR_CLIENT_ID` on the server and restart. Only the public web ID is exposed by GET /api/calendar. Never supply a client secret here.
-
-Connect Google Calendar and explicitly create the event. Google access tokens are held in browser memory. ScopeSync requests calendar.events.owned and writes to the primary calendar. Select the saved milestone in Changes, choose its new time and opt in to updating Google on approval. Otherwise the update stays local until explicitly synced. Updates use the prior ETag to avoid overwriting external changes. There is no background worker or incoming sync. If Google rejects an update, review the remote event before retrying. Milestones, invited addresses, approved versions and chat history are stored locally with the ten recent projects. Clear unneeded projects on shared devices.
-
-See [Google browser consent](https://developers.google.com/identity/oauth2/web/guides/use-token-model) and [Google Calendar events](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert). Run `node tests/map-browser.mjs studio phone exercise` in a Chrome environment for the isolated workflow checks. Browser tests use synthetic assistant replies. Calendar unit tests use simulated responses and send no invitations.
-
-ScopeChat uses gemini-3.5-flash-lite with a 10-second first attempt and gemini-3.1-flash-lite with a 12-second fallback by default. A custom GEMINI_MODEL takes precedence. Only real provider switches trigger switching notices. If the service fails, common questions can show a labelled local summary of confirmed requirements and open questions. Stop discards the pending response in the browser. Requests already sent to Gemini may still run.
+<p align="center"><a href="https://briefready-pi-lilac.vercel.app/#request"><strong>Try BriefReady ↗</strong></a> &nbsp; · &nbsp; <a href="#quick-start">Run locally</a> &nbsp; · &nbsp; <a href="#briefready">Back to top ↑</a></p>
