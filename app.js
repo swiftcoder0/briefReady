@@ -689,7 +689,7 @@ function verificationContext(){
     request:analyzedRequest,
     exclusions:analysis.findings.filter(f=>f.kind==="excluded").map(f=>f.quote),
     decisions:confirmedAnswers(analysis,scope).filter(Boolean).map(a=>({id:a.id||a.prompt,text:a.text,question:a.prompt})),
-    mask:byId("mask-pii").checked || analysis.masked===true
+    mask:byId("settings-mask").checked || analysis.masked===true
   };
 }
 
@@ -989,7 +989,7 @@ async function analyzeLive(request, industryOverride, projectType) {
 function setPending(value) {
   pending = value;
   message.disabled = value;
-  byId("mask-pii").disabled = value;
+  byId("settings-mask").disabled = byId("privacy-toggle").disabled = value;
   analyzeButton.disabled = value;
   loadSample.disabled = value;
   byId("type-options").disabled = value;
@@ -1259,7 +1259,7 @@ domainSelect.addEventListener("change", () => {
 byId("request-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const rawRequest = message.value.trim();
-  const request = byId("mask-pii").checked ? maskPII(rawRequest) : rawRequest;
+  const request = byId("settings-mask").checked ? maskPII(rawRequest) : rawRequest;
   if (pending) return;
   clearRequestError();
 
@@ -1304,7 +1304,7 @@ byId("request-form").addEventListener("submit", async (event) => {
     analysis = {
       ...nextAnalysis,
       sourceKind:sample ? "demo" : "live",
-      masked:byId("mask-pii").checked,
+      masked:byId("settings-mask").checked,
       industry: industryOverride || nextAnalysis.industry,
       deadline,
       questions,

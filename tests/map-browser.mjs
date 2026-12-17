@@ -51,10 +51,16 @@ async function sceneTest(name,entry){
   const phrase=()=>all("#source-message mark").find(m=>/ASAP|soon/.test(m.textContent));
   if(name==="loading"){
     let stream;
-    w.fetch=async()=>new w.Response(new w.ReadableStream({start(c){stream=c;}}),{headers:{"Content-Type":"application/x-ndjson"}});
-    $("#message").value="Test bakery site";
+    let sent;
+    w.fetch=async(_,opts)=>{
+      sent=JSON.parse(opts.body).request;
+      return new w.Response(new w.ReadableStream({start(c){stream=c;}}),{headers:{"Content-Type":"application/x-ndjson"}});
+    };
+    $("#message").value="Test bakery site hello@example.com";
     $("#message").dispatchEvent(new w.Event("input"));
+    click("#privacy-toggle");
     click("#analyze");await pause();
+    assert(sent==="Test bakery site [EMAIL_1]"&&$("#privacy-toggle").disabled,"masked payload");
     assert($("#analyze").disabled&&$("#analyse-label").textContent.endsWith("…"),"single word");
     const push=data=>stream.enqueue(new w.TextEncoder().encode(JSON.stringify(data)+"\n"));
     push({event:"switch",reason:"busy"});await pause();
@@ -70,11 +76,19 @@ async function sceneTest(name,entry){
     click('[data-theme="light"]');
     click("#settings-mask");
     $("#settings-panel").close();
-    assert($("#mask-pii").checked,"mask sync");
+    assert($("#privacy-toggle").getAttribute("aria-pressed")==="true","mask sync");
+    click("#theme-toggle");
+    assert(doc.documentElement.classList.contains("dark")&&localStorage.getItem("br.theme")==="dark","quick dark");
+    click("#theme-toggle");
+    assert(!doc.documentElement.classList.contains("dark")&&$('[data-theme="light"]').getAttribute("aria-pressed")==="true","quick light");
     $("#message").value="Contact hello@example.com";
+    click("#privacy-toggle");
+    assert(!$("#settings-mask").checked&&localStorage.getItem("br.mask")==="false","quick unmask");
     click("#privacy-toggle");await pause();
+    assert($("#settings-mask").checked&&!$("dialog[open]")&&!$("#privacy")&&localStorage.getItem("br.mask")==="true","quick mask");
+    click('[data-panel="settings-panel"]');
     assert($("#safe-preview").textContent.includes("[EMAIL_1]"),"mask preview");
-    $("#privacy").hidePopover();
+    $("#settings-panel").close();
     if(name==="intake"){
       click("#load-sample");await pause();return "intake";
     }

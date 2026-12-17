@@ -34,7 +34,9 @@
   </nav>
 </header>
   <dialog id="settings-panel"><div class="panel-heading"><h2>Settings</h2><form method="dialog"><button class="text-button">Close</button></form></div><h3>Appearance</h3><div id="themes" class="actions"><button class="button" data-theme="light">Light</button><button class="button" data-theme="dark">Dark</button><button class="button" data-theme="system">System</button></div>
-<h3>Privacy</h3><label class="privacy-option"><input id="settings-mask" type="checkbox"> Mask personal details before live AI requests</label><p class="help">hello@example.com → [EMAIL_1]</p><p class="help">Check emails, phone numbers, URLs and UPI IDs. Remove names and other private information yourself.</p></dialog>
+<h3>Privacy</h3><label class="privacy-option"><input id="settings-mask" type="checkbox"> Mask personal details before live AI requests</label><p class="help">Masking replaces detected emails, phone numbers, URLs and UPI IDs. Remove names and other private information yourself.</p>
+    <div id="mask-preview" hidden><strong>Masked preview</strong><p id="safe-preview"></p></div>
+  </dialog>
   <dialog id="recent-panel" aria-labelledby="recent-title"><div class="panel-heading"><h2 id="recent-title">Recent briefs</h2><form method="dialog"><button class="text-button">Close</button></form></div>
     <p class="help">Your latest briefs in this browser.</p><div id="recent-list" class="panel-list"></div>
   </dialog>
@@ -51,6 +53,10 @@
     <button id="rail-toggle" class="icon-button" aria-label="Toggle sidebar" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg></button>
     <span class="crumb">Workspace</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg> <strong id="crumb-current">New brief</strong>
     <button class="text-button" data-panel="guide"><svg class="icon" aria-hidden="true"><use href="#i-unclear"/></svg> How it works</button>
+    <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch to dark mode">
+      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>
+      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    </button>
   </div>
   <div id="workspace">
     <section id="request" aria-labelledby="request-title">
@@ -70,8 +76,7 @@
                 <option>E-commerce</option><option>Custom</option>
               </select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
             </label>
-            <button type="button" id="privacy-toggle" class="mask-option" popovertarget="privacy"><svg class="icon"><use href="#i-shield"/></svg> <span>Mask details</span></button>
-<div id="privacy" popover><label><input type="checkbox" id="mask-pii"> Mask personal details</label><p class="help">Preview sent to AI · Check for names and other private details.</p><p id="safe-preview"></p></div>
+            <button type="button" id="privacy-toggle" class="mask-option" aria-label="Mask personal details" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> <span>Masking off</span></button>
 <button class="primary button" id="analyze" type="submit" hidden><span id="analyse-label">Analyse</span> <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
           </div>
         </div>

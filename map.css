@@ -123,8 +123,8 @@ body:has(.map-open) .topbar {height:44px}
 #signature{width:110px;margin-bottom:10px}
 #request-title{font-size:clamp(30px,3.3vw,42px)}
 #request{padding-bottom:clamp(42px,10vh,105px)}
-#privacy{position:fixed;margin:0;padding:18px;width:min(345px,94vw);max-height:46dvh;overflow:auto;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 50px #10282021}
-#privacy label,#settings-panel label{display:flex;align-items:center;gap:9px;font-weight:600}
+#mask-preview{margin-top:14px;padding:14px;max-height:32dvh;overflow:auto;background:var(--tint,#edf4f0);border-radius:12px}
+#settings-panel label{display:flex;align-items:center;gap:9px;font-weight:600}
 #privacy-toggle[aria-pressed=true],#themes [aria-pressed=true],.mine,.tour-art span:last-child{background:var(--tint,#e6f5ed);color:var(--brand)}
 #safe-preview{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;font-size:14px}
 #settings-panel h3{margin:22px 0 12px}

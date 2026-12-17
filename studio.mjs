@@ -33,39 +33,41 @@ function preference(key,value){
 function appearance(){
   const system=matchMedia("(prefers-color-scheme: dark)");
   let theme=preference("theme")||"system";
+  const quickTheme=$("theme-toggle"),choices=document.querySelectorAll("[data-theme]");
   function apply(){
-    document.documentElement.classList.toggle("dark",theme==="dark"||theme==="system"&&system.matches);
-    for(const b of document.querySelectorAll("[data-theme]")){
-      b.setAttribute("aria-pressed",String(theme===b.dataset.theme));
-      b.onclick=()=>{theme=b.dataset.theme;preference("theme",theme);apply();};
-    }
+    const dark=theme==="dark"||theme==="system"&&system.matches;
+    document.documentElement.classList.toggle("dark",dark);
+    quickTheme.title=dark?"Switch to light mode":"Switch to dark mode";
+    quickTheme.setAttribute("aria-label",quickTheme.title);
+    for(const b of choices)b.setAttribute("aria-pressed",String(theme===b.dataset.theme));
   }
+  function selectTheme(value){
+    theme=value;
+    preference("theme",theme);
+    apply();
+  }
+  for(const b of choices)b.onclick=()=>selectTheme(b.dataset.theme);
+  quickTheme.onclick=()=>selectTheme(document.documentElement.classList.contains("dark")?"light":"dark");
   apply();system.onchange=apply;
-  const mask=$("mask-pii"),toggle=$("privacy-toggle");
+
+  const mask=$("settings-mask"),toggle=$("privacy-toggle");
   function preview(){
-    const value=$("message").value||"Contact hello@example.com";
-    $("safe-preview").textContent=mask.checked?maskPII(value):value;
+    $("mask-preview").hidden=!mask.checked;
+    $("safe-preview").textContent=mask.checked?maskPII($("message").value||"Contact hello@example.com"):"";
   }
-  function sync(on){
-    mask.checked=$("settings-mask").checked=on;
-    toggle.setAttribute("aria-pressed",String(on));
-    toggle.querySelector("span").textContent=on?"Masking on":"Mask details";
+  function sync(){
+    toggle.setAttribute("aria-pressed",String(mask.checked));
+    toggle.querySelector("span").textContent=mask.checked?"Masking on":"Masking off";
     preview();
   }
-  for(const input of [mask,$("settings-mask")])input.onchange=()=>{
-    sync(input.checked);preference("mask",String(input.checked));
-  };
-  sync(preference("mask")==="true");
-  $("privacy").ontoggle=()=>{
-    const pos=toggle.getBoundingClientRect(),box=$("privacy");
-    preview();
-    box.style.left=Math.max(10,Math.min(pos.left,innerWidth-box.offsetWidth-12))+"px";
-    box.style.top=Math.max(10,pos.top-box.offsetHeight-8)+"px";
-  };
-  $("message").addEventListener("input",preview);
+  mask.checked=preference("mask")==="true";
+  mask.onchange=()=>{preference("mask",String(mask.checked));sync();};
+  toggle.onclick=()=>mask.click();
+  $("settings-panel").addEventListener("toggle",preview);
+  sync();
   const slides=[
     ["Paste","Start with the original message","A clinic site with booking ASAP","Website","Paste the client’s words. Live analysis sends the request to your AI provider."],
-    ["Mask","Check personal details","hello@example.com","[EMAIL_1]","Turn on masking and review the preview. Remove other private details yourself."],
+    ["Mask","Check personal details","hello@example.com","[EMAIL_1]","Turn on masking. Review the preview in Settings. Remove other private details yourself."],
     ["Review","Check the evidence","Booking ASAP","✓ Booking   ·   ? Launch date","Select a highlight to see the client’s words. Ask for an exact launch date."],
     ["Brief","Turn replies into a brief","Launch on 15 April 2027","✓ Target date","Verify the reply, confirm it, then edit or export the brief. Projects stay in this browser."]
   ];
@@ -235,7 +237,7 @@ export function studio({get,save,copy,refresh,reply,adopt,redraw,graph,inspect})
       requirements:project.findings.map(f=>[f.kind,f.label,f.quote]),
       decisions:allQuestions(project).map((q,i)=>[q.prompt,answers[i]||"Open"]),
       recent:task==="chat"?state.history.slice(0,-1).filter(m=>!m.error).slice(-4).map(m=>({user:m.user,text:m.text.slice(0,1200)})):[]});
-    const protect=t=>project.masked||$("mask-pii").checked?maskPII(t):t;
+    const protect=t=>project.masked||$("settings-mask").checked?maskPII(t):t;
     if(context.length>28000)throw Error("This project is too long for an AI review. Shorten the brief first.");
     const active=state;
     const headers={"Content-Type":"application/json"};
