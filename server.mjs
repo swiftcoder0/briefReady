@@ -12,6 +12,9 @@ export { applyDomainRules };
 export { maskPII } from "./shared.mjs";
 
 const assets = new Map([
+  ["/guide.mjs",["guide.mjs","text/javascript"]],
+  ...["start","mask","scope","scopemap","questions","replies","brief","chat","criteria","changes","calendar"]
+    .map(name=>["/guide/"+name+".png",["guide/"+name+".png","image/png"]]),
   ...["map-model","highlights","scope-map","viewport","studio","calendar"].map(name=>["/"+name+".mjs",[name+".mjs","text/javascript"]]),
   ["/map.css",["map.css","text/css"]],
   ["/", ["index.html", "text/html"]],
@@ -734,7 +737,7 @@ export function createBriefHandler({
       if (asset) {
         const [file, mime] = asset;
         const body = await readFile(new URL(file, import.meta.url));
-        response.writeHead(200, { "Content-Type": mime + "; charset=utf-8", "Cache-Control": "no-cache" });
+        response.writeHead(200, { "Content-Type": mime.startsWith("image/") ? mime : mime + "; charset=utf-8", "Cache-Control": "no-cache" });
         response.end(body);
       } else if (request.method === "POST" && api) {
         const time = now(), cutoff = time - 60000;

@@ -1,3 +1,4 @@
+import { installGuide } from "./guide.mjs";
 import {loadingSequence,readProviderResponse} from "./shared.mjs";
 import {studio, blockers} from "./studio.mjs";
 import { allQuestions, readinessWithAnswers, applyDomainRules, maskPII, validEntry, composeBrief } from "./shared.mjs";
@@ -1436,3 +1437,4 @@ renderShortcuts();
 updateRequestHint();
 window.addEventListener("hashchange", showScreen);
 showScreen();
+installGuide();

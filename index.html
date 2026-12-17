@@ -46,8 +46,38 @@
   </dialog>
 
 <dialog id="guide" aria-labelledby="guide-title">
-  <div class="panel-heading"><h2 id="guide-title">How it works</h2><form method="dialog"><button class="text-button">Close</button></form></div>
-  <div id="tour"></div></dialog>
+  <div class="guide-head">
+    <h2 id="guide-title">How it works</h2>
+    <button id="guide-share" class="text-button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy link</span></button>
+    <form method="dialog"><button class="icon-button" aria-label="Close guide"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></form>
+  </div>
+  <input id="guide-url" aria-label="Select and copy this topic link" readonly hidden>
+  <div id="tour">
+    <nav id="guide-index" aria-label="Guide topics"></nav>
+    <select id="guide-picker" aria-label="Choose a guide topic"></select>
+    <div class="guide-page">
+      <div id="guide-content">
+        <small id="guide-count"></small>
+        <h3 id="guide-heading" aria-live="polite"></h3>
+        <p id="guide-summary"></p>
+        <button id="guide-shot" aria-label="Enlarge example screenshot">
+          <img id="guide-image" alt="">
+          <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+        </button>
+        <ol id="guide-steps"></ol>
+      </div>
+      <div class="guide-footer">
+        <button class="text-button" id="guide-back">← Back</button>
+        <button class="text-button" id="guide-try">Try an example</button>
+        <button class="button primary" id="guide-next">Next →</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<dialog id="guide-zoom" aria-label="Full screenshot">
+  <form method="dialog"><button class="button secondary">Close image</button></form>
+  <div tabindex="0"><img alt=""></div>
+</dialog>
 <main class="main">
   <div class="topbar">
     <button id="rail-toggle" class="icon-button" aria-label="Toggle sidebar" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg></button>

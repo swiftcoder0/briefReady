@@ -65,25 +65,7 @@ function appearance(){
   toggle.onclick=()=>mask.click();
   $("settings-panel").addEventListener("toggle",preview);
   sync();
-  const slides=[
-    ["Paste","Start with the original message","A clinic site with booking ASAP","Website","Paste the client’s words. Live analysis sends the request to your AI provider."],
-    ["Mask","Check personal details","hello@example.com","[EMAIL_1]","Turn on masking. Review the preview in Settings. Remove other private details yourself."],
-    ["Review","Check the evidence","Booking ASAP","✓ Booking   ·   ? Launch date","Select a highlight to see the client’s words. Ask for an exact launch date."],
-    ["Brief","Turn replies into a brief","Launch on 15 April 2027","✓ Target date","Verify the reply, confirm it, then edit or export the brief. Projects stay in this browser."]
-  ];
-  function tour(i){
-    const [,heading,from,to,body]=slides[i];
-    const art=el("div","","tour-art");
-    art.append(el("span",from),el("strong","→"),el("span",to));
-    const tabs=row(...slides.map(([name],j)=>button(name,()=>tour(j),i===j?"button primary":"text-button")));
-    $("tour").replaceChildren(tabs,art,el("h3",heading),el("p",body),row(
-      ...(i?[button("Back",()=>tour(i-1))]:[]),
-      button(i===3?"Try an example":"Next →",()=>{
-        if(i<3)tour(i+1);
-        else{$("guide").close();$("templates-panel").showModal();}
-      },"button primary")));
-  }
-  tour(0);
+
 }
 
 export function blockers(graph,id){

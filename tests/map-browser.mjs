@@ -7,7 +7,7 @@ import {join,resolve} from "node:path";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {once} from "node:events";
-const scenes="loading intake studio phone analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
+const scenes="guide guide-phone loading intake studio phone analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
 function fixture(scene){
   let title="Shop website",industry="E-commerce",features=["Product catalogue","Shopping cart","Checkout","Order tracking"],optional=["Gift cards","Product reviews"];
   if(scene==="large"){
@@ -38,17 +38,48 @@ async function sceneTest(name,entry){
   const pause=()=>new Promise(r=>setTimeout(r,110));
   const frame=document.createElement("iframe");
   frame.style="border:none;width:100%;height:100%;display:block";
-  if(["mobile","phone"].includes(name))frame.style.width="390px";
+  if(["mobile","phone","guide-phone"].includes(name))frame.style.width="390px";
   document.body.append(frame);
   if(entry){
     assert(localStorage.length===0,"occupied");
     localStorage.setItem("briefready.recent.v1",JSON.stringify([entry]));
   }
-  await new Promise(resolve=>{frame.onload=resolve;frame.src="/";});
+  await new Promise(resolve=>{frame.onload=resolve;frame.src=name.startsWith("guide")?"/?guide=scopemap":"/";});
   const doc=frame.contentDocument,w=frame.contentWindow,$=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)];
   const click=s=>$(s).click();
   const action=label=>all("#wording button").find(b=>b.textContent===label).click();
   const phrase=()=>all("#source-message mark").find(m=>/ASAP|soon/.test(m.textContent));
+  if(name.startsWith("guide")){
+    const guide=$("#guide"),picker=$("#guide-picker");
+    assert(guide.open&&picker.value==="scopemap","direct guide link");
+    const visible=()=>assert(guide.scrollWidth<=guide.clientWidth+1&&$("#guide-content").scrollWidth<=$("#guide-content").clientWidth+1,"guide overflow");
+    let shared;
+    Object.defineProperty(w.navigator,"clipboard",{value:{writeText:async url=>{shared=url;}}});
+    click("#guide-share");await pause();
+    assert(shared===w.location.origin+"/?guide=scopemap","public guide link");
+    for(const option of picker.options){
+      picker.value=option.value;picker.dispatchEvent(new w.Event("change"));
+      const shot=$("#guide-image");
+      if(!shot.complete)await new Promise((resolve,reject)=>{
+        shot.onload=resolve;shot.onerror=()=>reject(Error("Missing screenshot "+shot.src));
+      });
+      visible();
+      assert($("#guide-image").naturalWidth>0&&all("#guide-steps li").length===3,"topic illustration and steps");
+    }
+    click("#guide-next");await pause();
+    assert(!guide.open&&!w.location.search,"done");
+    click("#load-hospital");click("#analyze");await pause();
+    click('a[href="#questions"]');await pause();
+    click('.topbar [data-panel="guide"]');
+    click("#guide-index button:nth-child(5)");
+    assert($("#guide-steps").textContent.includes("Copy unanswered"),"copy guidance");
+    click("#guide-shot");assert($("#guide-zoom").open,"enlarge");
+    click("#guide-zoom button");click("#guide .guide-head form button");await pause();
+    assert(!guide.open&&w.location.hash==="#questions"&&!$("#questions-panel").hidden,"return to project");
+    click('.topbar [data-panel="guide"]');
+    if(name==="guide")click("#guide-back");
+    await pause();visible();return "11 topics";
+  }
   if(name==="loading"){
     let stream;
     let sent;
@@ -287,7 +318,7 @@ async function run(){
     if(!scenes.includes(scene))throw Error("unknown scene");
     const profile=await mkdtemp(join(tmpdir(),"briefready-map-"));
     try{
-      const size=["mobile","phone"].includes(scene)?"408,940":scene==="tablet"?"786,1120":scene==="restaurant"?"1298,896":"1458,996";
+      const size=["mobile","phone","guide-phone"].includes(scene)?"408,940":scene==="tablet"?"786,1120":scene==="restaurant"?"1298,896":"1458,996";
       await promisify(execFile)(process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",
         ["--headless","--no-first-run","--disable-background-networking","--force-prefers-reduced-motion","--hide-scrollbars",
         "--user-data-dir="+profile,"--window-size="+size,"--virtual-time-budget=6000","--screenshot="+join(out,scene+".png"),
