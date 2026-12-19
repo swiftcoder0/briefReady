@@ -129,7 +129,7 @@ export function agreementDesk(body,cloud,project,title,brief,versions,useVersion
   previewButton.classList.add("preview-client");
   body.append(previewButton);
   if(!project){body.append(el("p","This is a sample preview. Create a project with your own request to send an agreement."));return;}
-  if(!cloud?.request){body.append(el("p","Sign in and save this project to your cloud workspace to request client approval. Demo and guest projects stay private."));return;}
+  if(!cloud?.request){body.append(el("p","Approval links are coming soon. You can preview the agreement or copy the brief to share it yourself."));return;}
   const items=deliverables(brief),status=el("p","","help"),history=el("div"),reviewed=el("input"),label=el("label");
   status.role="status";reviewed.type="checkbox";
   label.append(reviewed," I reviewed the entire snapshot for private information and unresolved details.");

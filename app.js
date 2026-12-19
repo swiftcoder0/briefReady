@@ -132,7 +132,9 @@ byId("account-reload").onclick=()=>location.reload();
 let restoring=new URL(location.href).searchParams.has("br-login");
 try{restoring ||= !!sessionStorage.getItem("br.account")||!!sessionStorage.getItem("br.demo")||
   (new URL(location.href).searchParams.has("code")&&!!localStorage.getItem("br.email.pkce"));}catch{}
-const connecting=account();
+// Pause new sign-ins without removing saved sessions or the standalone client review routes.
+const guestOnly=byId("account-panel").hasAttribute("data-guest-only");
+const connecting=guestOnly?null:account();
 if(restoring)document.querySelector(".main").inert=true;
 const cloud=restoring?await connecting:null;
 document.querySelector(".main").inert=false;
@@ -1453,7 +1455,7 @@ for(const trigger of document.querySelectorAll("[data-agreements]"))trigger.oncl
     byId("project-tools").close();
     if(location.hash==="#changes")tools.show("changes");else location.hash="changes";
   });
-  if(!cloud&&project){
+  if(!guestOnly&&!cloud&&project){
     const login=element("button","button primary","Sign in to share");
     login.onclick=()=>{byId("project-tools").close();byId("account-panel").showModal();};
     body.append(login);

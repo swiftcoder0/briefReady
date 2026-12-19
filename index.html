@@ -131,9 +131,14 @@
     <div class="panel-heading"><h2 id="tools-title"></h2><form method="dialog"><button class="text-button">Close</button></form></div>
     <div id="tools-body"></div>
   </dialog>
-  <dialog id="account-panel" aria-labelledby="account-title">
-    <div class="panel-heading"><h2 id="account-title">Your workspace</h2><form method="dialog"><button class="text-button">Close</button></form></div>
-    <p id="account-note" role="status">Checking cloud access…</p>
+  <dialog id="account-panel" aria-labelledby="account-title" data-guest-only>
+    <div class="panel-heading"><h2 id="account-title">Welcome to BriefReady</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+    <div class="guest-options">
+      <p class="help">Start without an account. Your projects are saved in this browser.</p>
+      <button disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.3h6a5.2 5.2 0 0 1-2.2 3.3v2.8h3.6c2.1-1.9 3.2-4.8 3.2-8.2Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.4-2.6l-3.6-2.8A6.6 6.6 0 0 1 5.7 14H2v2.9A11.2 11.2 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.7 14a6.8 6.8 0 0 1 0-4.1V7H2a11 11 0 0 0 0 9.9Z"/><path fill="#EA4335" d="M12 5.4c1.7 0 3.2.6 4.3 1.7l3.2-3.2A11 11 0 0 0 2 7l3.7 2.9A6.6 6.6 0 0 1 12 5.4Z"/></svg>Continue with Google <small>Coming soon</small></button>
+      <button disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>Continue with email <small>Coming soon</small></button>
+    </div>
+    <p id="account-note" role="status"></p>
     <form id="auth-form" hidden>
       <button id="google-login" class="button secondary" type="button" hidden>Continue with Google</button>
       <label>Email address<input id="login-email" autocomplete="email" type="email" required></label>
@@ -146,7 +151,7 @@
       </div>
       <button type="button" class="text-button" id="auth-reset" hidden>Start over</button>
     </form>
-    <button id="guest-continue" class="text-button">Continue as guest</button>
+    <button id="guest-continue" class="button primary">Continue as guest <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
     <button class="text-button" id="account-reload" hidden>Reload</button>
     <button class="text-button" id="retry-sync" hidden>Retry saving</button>
     <button class="text-button" id="logout" hidden>Sign out</button>

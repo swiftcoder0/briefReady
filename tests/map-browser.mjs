@@ -8,7 +8,7 @@ import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {once} from "node:events";
 const scenes="projects projects-phone home-first home home-phone home-flow home-saved guide guide-phone loading intake studio phone analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
-scenes.push("cloud","password","demo-login","match-client","demo-phone","agreement");
+scenes.push("cloud","password","demo-login","match-client","demo-phone","agreement","guest","guest-phone");
 function fixture(scene){
   let title="Shop website",industry="E-commerce",features=["Product catalogue","Shopping cart","Checkout","Order tracking"],optional=["Gift cards","Product reviews"];
   if(scene==="large"){
@@ -39,7 +39,7 @@ async function sceneTest(name,entry){
   const pause=()=>new Promise(r=>setTimeout(r,110));
   const frame=document.createElement("iframe");
   frame.style="border:none;width:100%;height:100%;display:block";
-  if(["mobile","phone","guide-phone","home-phone","projects-phone","demo-phone"].includes(name))frame.style.width="390px";
+  if(["mobile","phone","guide-phone","home-phone","projects-phone","demo-phone","guest-phone"].includes(name))frame.style.width="390px";
   document.body.append(frame);
   if(entry){
     assert(localStorage.length===0,"occupied");
@@ -188,6 +188,18 @@ async function sceneTest(name,entry){
   }
   const doc=frame.contentDocument,w=frame.contentWindow,$=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)];
   const click=s=>$(s).click();
+  if(name.startsWith("guest")){
+    click("#workspace-nav [data-panel=account-panel]");
+    const panel=$("#account-panel");
+    assert(panel.open&&$("#auth-form").hidden&&$("#demo-entry").hidden,"no login forms");
+    assert(all(".guest-options button:disabled").length===2,"coming soon");
+    assert(panel.scrollWidth<=panel.clientWidth+1,"guest options fit");
+    assert(!w.performance.getEntriesByType("resource").some(r=>r.name.includes("/api/account")),"no account requests");
+    click("#guest-continue");
+    assert(!panel.open&&!$("#request").hidden,"guest can start");
+    click("#workspace-nav [data-panel=account-panel]");
+    return "guest only";
+  }
   if(name.startsWith("projects")){
     const library=()=>click('#workspace-nav [data-panel="recent-panel"]');
     const saved=()=>JSON.parse(localStorage.getItem("briefready.recent.v1"));
@@ -547,10 +559,15 @@ async function sceneTest(name,entry){
   return [w.innerWidth,w.innerHeight,cards.length,$("#map-view option")?.textContent,$("#scale").textContent].join(" ");
 }
 const handler=createBriefHandler(),reports=new Map();
+// Keep the paused account flows covered in the isolated fixture server only.
+const authFixture=(await import("node:fs")).readFileSync(new URL("../index.html",import.meta.url),"utf8").replace(" data-guest-only","");
 let review;
 const agreements=[];
 const server=createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
+  if(url.pathname==="/"&&url.searchParams.get("fixture")==="account"){
+    res.setHeader("Content-Type","text/html; charset=utf-8");res.end(authFixture);return;
+  }
   if(url.pathname==="/fixture-answer"&&req.method==="POST"&&review){
     review.replies=["May 5 2030"];res.end("ok");return;
   }

@@ -44,7 +44,7 @@ export async function clientReview(link){
 }
 
 export function shareReview(body,cloud,id,questions,review){
-  if(!cloud?.request){body.append(el("p","Sign in and open a cloud project to share questions. Guest and demo projects stay private."));return;}
+  if(!cloud?.request){body.append(el("p","Private question links are coming soon. Copy your questions from the Questions tab and send them to your client."));return;}
   const table="/rest/v1/briefready_reviews",note=el("p","","help"),list=el("div");
   note.role="status";
   const boxes=questions.slice(0,7).map(q=>{

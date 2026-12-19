@@ -207,6 +207,16 @@
 #project-form,#auth-form,#project-form label,#auth-form label{display:grid;gap:12px}
 #auth-form{margin-top:18px}
 #account-panel{max-height:90dvh;overflow:auto;overflow-wrap:anywhere}
+#account-panel[data-guest-only]{width:min(460px,94vw);padding:clamp(17px,4vw,28px)}
+#account-panel[data-guest-only] h2{font-size:clamp(19px,4vw,24px);letter-spacing:-.04em}
+#account-panel:not([data-guest-only]) .guest-options{display:none}
+.guest-options{display:grid;gap:10px;margin:12px 0 18px}
+.guest-options p{margin:0 0 10px;line-height:1.55}
+.guest-options button:disabled{display:grid;grid-template-columns:21px 1fr auto;gap:10px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:14px;color:var(--ink);font-size:15px;font-weight:600;text-align:left;cursor:default;opacity:1}
+.guest-options svg{width:20px;height:20px}
+.guest-options small{font-size:11px;font-weight:650;padding:5px 8px;border-radius:16px;background:color-mix(in srgb,var(--brand) 9%,var(--surface));color:var(--brand)}
+#guest-continue{width:100%;min-height:49px;justify-content:center;border-radius:14px}
+@media(max-width:415px){.guest-options button:disabled{font-size:14px;gap:6px;padding:12px 9px}.guest-options small{font-size:10px;padding:4px 6px}}
 #auth-options{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 #demo-entry{display:grid;gap:8px;text-align:center;margin-top:20px;border-top:1px solid #899d963d;padding-top:18px}
 #demo-entry small{opacity:.8}
