@@ -7,3 +7,4 @@ for (const file of ["index.html", "styles.css", "app.js", "shared.mjs", "scope-d
 }
 
 await cp("guide", "dist/guide", { recursive: true });
+await cp("home", "dist/home", { recursive: true });

@@ -1,9 +1,26 @@
 {
   "websiteSections": [
+    {"name":"Portfolio","terms":["portfolio","photo gallery"]},
+    {"name":"Doctor profiles","terms":["doctor profiles","doctor directory","doctor details"]},
+    {"name":"Pricing packages","terms":["pricing packages","price packages","pricing plans","membership plans"]},
+    {"name":"Services and prices","terms":["services and prices","services and pricing","service prices","price list"]},
+    {"name":"Map","terms":["location map","google map","map"]},
+    {"name":"Menu","terms":["seasonal menu","restaurant menu","menu"]},
+    {"name":"Contact form","terms":["contact form"]},
     {"name": "Courses", "terms": ["courses", "course list", "course catalogue", "course catalog"]},
     {"name": "Faculty details", "terms": ["faculty details", "faculty profiles", "faculty"]},
     {"name": "Lead form", "terms": ["lead capture form", "lead generation form", "lead form", "inquiry form", "enquiry form"]},
     {"name": "Batch notes", "terms": ["batch notes", "class notes", "study notes"]}
+  ],
+  "readinessCategories": [
+    {"label":"Core requirements","weight":25,"ids":["features"]},
+    {"label":"Feature workflows","weight":20,"ids":["booking","cancellation","checkout","enrollment","assessment","certificates","form","reservation","roles","format","tracking"]},
+    {"label":"Pages and deliverables","weight":15,"ids":["pages","schedules","location","handoff"]},
+    {"label":"Budget","weight":10,"ids":["budget"]},
+    {"label":"Deadline","weight":10,"ids":["deadline"]},
+    {"label":"Content ownership","weight":5,"ids":["content"]},
+    {"label":"Technical requirements","weight":10,"ids":["hosting","platform","privacy","integration","browsers"]},
+    {"label":"Acceptance criteria","weight":5,"ids":["acceptance"]}
   ],
   "domains": {
     "General": [
@@ -163,6 +180,7 @@
           "payment",
           "payments",
           "cod",
+          "cash on delivery",
           "upi",
           "bhugtan",
           "भुगतान"

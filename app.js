@@ -1,6 +1,12 @@
 import { installGuide } from "./guide.mjs";
 import {loadingSequence,readProviderResponse} from "./shared.mjs";
 import {studio, blockers} from "./studio.mjs";
+import {installHome} from "./home/home.mjs";
+import {workspace,hydrate,uuid,explicitDate,dueLabel,localProjects} from "./home/projects.mjs";
+import {shareReview} from "./home/collaboration.mjs";
+import {agreementDesk} from "./home/agreements.mjs";
+import {account} from "./home/cloud.mjs";
+import {projectManager} from "./home/manager.mjs";
 import { allQuestions, readinessWithAnswers, applyDomainRules, maskPII, validEntry, composeBrief } from "./shared.mjs";
 import { linkedQuestion, requirementId, decisionId, questionId, restoreScope, recordScopeEvent, confirmedAnswers, projectScope, recentEntry, confirmReply, currentReply, assessReply, relatedReplies } from "./scope-data.mjs";
 import {checkReply} from "./verification.mjs";
@@ -121,32 +127,36 @@ let analyzedRequest = "";
 let analyzedDomain = "";
 let analyzedType = "";
 const selectedType = () => projectTypeField.value;
-const recentKey = "briefready.recent.v1";
-
-function readRecent() {
-  try {
-    const items = JSON.parse(localStorage.getItem(recentKey) || "[]");
-    return Array.isArray(items) ? items.filter(validEntry) : [];
-  } catch {
-    return [];
-  }
-}
-
+let projectId, pendingProject;
+byId("account-reload").onclick=()=>location.reload();
+let restoring=new URL(location.href).searchParams.has("br-login");
+try{restoring ||= !!sessionStorage.getItem("br.account")||!!sessionStorage.getItem("br.demo")||
+  (new URL(location.href).searchParams.has("code")&&!!localStorage.getItem("br.email.pkce"));}catch{}
+const connecting=account();
+if(restoring)document.querySelector(".main").inert=true;
+const cloud=restoring?await connecting:null;
+document.querySelector(".main").inert=false;
+const store=workspace({cloud,report:notify});
+const readRecent=()=>store.list().filter(item=>!item.archived&&!item.pendingBrief);
 function saveRecent() {
   if (!analysis) return;
-  const entry = recentEntry({
+  if(analysis.sourceKind==="demo"&&!projectId&&!cloud?.demo)return;
+  const existing=store.list().find(item=>item.id===projectId);
+  if(projectId&&!existing)return;
+  const entry=recentEntry({
     request: analyzedRequest, domain: analyzedDomain, type: analyzedType, analysis, scope,
     approvals: analysis.suggestions.filter((_, i) => suggestionFields[i].checked),
     draft:draft.value, generatedBrief, previousEdits
   });
-  const others = readRecent().filter(item => item.request !== entry.request ||
-    item.domain !== entry.domain || item.type !== entry.type);
-  try {
-    localStorage.setItem(recentKey, JSON.stringify([entry, ...others].slice(0, 10)));
-    renderShortcuts();
-  } catch {
-    notify("Browser storage unavailable. Changes are only available in this tab.");
+  const record={...(existing||{id:uuid(),createdAt:Date.now()}),...entry,pendingBrief:false};
+  if(!record.manualDue){
+    const verified=confirmedAnswers(analysis,scope).find(a=>a?.id==="deadline");
+    record.due=explicitDate(verified?.text||(analysis.deadline?.status==="clear"?analysis.deadline.quote:""));
   }
+  if(store.save(record)){
+    projectId=record.id;
+    renderShortcuts();
+  }else notify("Couldn’t save project. Export your brief before leaving.");
 }
 
 function setType(value) {
@@ -161,7 +171,7 @@ function renderShortcuts() {
   if (entries.length) list.append(element("p","eyebrow","Recent"));
   for (const entry of entries) {
     const button = element("button");
-    button.append(explorerIcon("file"), element("span", "", entry.analysis.title));
+    button.append(explorerIcon("file"), element("span", "", entry.name||entry.analysis.title));
     button.onclick = () => {
       byId("workspace-nav").classList.remove("menu-open");
       byId("menu-toggle").setAttribute("aria-expanded","false");
@@ -171,7 +181,20 @@ function renderShortcuts() {
   }
 }
 
-function openRecent(entry) {
+function openRecent(entry, action) {
+  pendingProject=undefined;
+  byId("draft-project").hidden=true;
+  if(entry.pendingBrief){
+    loadTemplate(entry.request);
+    pendingProject=entry.id;
+    setType(entry.type);
+    byId("draft-project").textContent=entry.name+" · Draft";
+    byId("draft-project").hidden=false;
+    updateRequestHint();
+    return;
+  }
+  projectId=entry.id;
+  hydrate(entry);
   analyzedRequest = message.value = entry.request;
   analyzedDomain = domainSelect.value = entry.domain;
   analyzedType = entry.type;
@@ -199,30 +222,16 @@ function openRecent(entry) {
   updateRequestHint();
   byId("analysis-status").textContent = "";
   byId("recent-panel").close();
-  showReview();
+  if (!action) return showReview();
+  const page = {questions:"questions",preview:"preview",sync:"preview",checks:"preview"}[action] || "review";
+  history.pushState(null,"","#"+page);
+  showScreen();
+  if(action==="missing")document.querySelector('[data-open="missing"]').click();
+  if(action==="approval")byId("approval-nav").click();
+  if (["checks","sync","chat-launch"].includes(action)) byId(action).click();
 }
 
-function showRecentList() {
-  const list = byId("recent-list");
-  list.replaceChildren();
-  const entries = readRecent();
-  if (!entries.length) list.textContent = "Analyse a client message to save your first brief here.";
-  for (const entry of entries) {
-    const button = document.createElement("button");
-    button.className = "button secondary";
-    button.textContent = entry.analysis.title;
-    button.addEventListener("click", () => openRecent(entry));
-    const remove = document.createElement("button");
-    remove.type="button"; remove.className="text-button"; remove.textContent="Delete";
-    remove.setAttribute("aria-label","Delete "+entry.analysis.title);
-    remove.addEventListener("click",()=>{
-      const remaining=readRecent().filter(x=>x.request!==entry.request || x.domain!==entry.domain || x.type!==entry.type);
-      try {localStorage.setItem(recentKey,JSON.stringify(remaining)); showRecentList(); renderShortcuts();}
-      catch {remove.textContent="Delete failed";}
-    });
-    const row=document.createElement("div"); row.className="actions"; row.append(button,remove); list.append(row);
-  }
-}
+function showRecentList(){manager.show();}
 
 for (const trigger of document.querySelectorAll("[data-panel]")) {
   trigger.addEventListener("click", () => {
@@ -289,6 +298,7 @@ const demos = new Map([
 function updateRequestHint() {
   const empty = !message.value.trim();
   analyzeButton.hidden = empty;
+  byId("start-tools").hidden = !empty;
   byId("message-meta").hidden = empty;
   byId("word-count").textContent = (message.value.trim().match(/\S+/g) || []).length + " words";
   const isDemo = selectedType() === "Website" && demos.has(normalizeRequest(message.value)) && !domainSelect.value;
@@ -447,6 +457,9 @@ function copyAction(text, label) {
 
 // Keep original findings immutable. Replies are decisions, never new deliverables.
 function buildRows() {
+  return scopeRows(analysis,analyzedRequest,scope,graph,replies);
+}
+function scopeRows(analysis,analyzedRequest,scope,graph,replies) {
   const items = [];
   const linked = new Set();
   const questions = allQuestions(analysis);
@@ -647,13 +660,13 @@ function renderReadiness() {
     " settled · " + (totalCount - settledCount) + " open";
   const list = byId("score-items");
   list.replaceChildren();
-  for (const settled of [true, false]) {
-    const items = decisions.filter(item => (item.status === "settled") === settled);
-    const title = settled ? "Settled" : "Open";
-    list.append(element("strong", "", title + " (" + items.length + ")"));
-    for (const item of items) {
-      list.append(element("p", "", settled ? item.label : item.label + " · " + item.status));
-    }
+  const points=n=>Number(n.toFixed(2));
+  list.append(element("strong","",points(score.earned)+" of "+score.available+" weighted points"));
+  list.append(element("p","","Each category splits its points equally. Partial details earn half. Vague or missing details earn zero."));
+  for(const group of score.categories){
+    list.append(element("strong","",group.label+" · "+points(group.earned)+"/"+group.weight));
+    for(const item of decisions.filter(d=>group.ids.includes(d.id)))
+      list.append(element("p","",item.label+" · "+(item.partial?"partial":item.status)));
   }
 }
 
@@ -914,7 +927,7 @@ function renderAnalysis(entry, previousApprovals) {
   byId("conflict-banner").hidden = !analysis.conflicts.length;
   byId("conflict-list").replaceChildren();
   for (const conflict of analysis.conflicts) appendListItem(byId("conflict-list"),conflict.message);
-  byId("review-title").textContent = analysis.title;
+  byId("review-title").textContent = entry?.name||store.list().find(item=>item.id===projectId)?.name||analysis.title;
   category = analysis.findings.some(f => f.kind === "confirmed") ? "confirmed" :
     analysis.findings.some(f => f.kind === "unclear") ? "unclear" : "missing";
   selectedKey = "";
@@ -1008,6 +1021,9 @@ function setPending(value) {
   byId("recent-shortcuts").inert = value;
   byId("result-nav").inert = value;
   byId("request-nav").inert = value;
+  document.querySelector(".brand").inert = value;
+  document.querySelector('#workspace-nav a[href="#home"]').inert = value;
+  byId("home").inert = value;
   byId("analysis-status").textContent = value ? "Analysing the client request…" : "";
 }
 
@@ -1148,23 +1164,38 @@ function focusScreen(screen) {
 
 function showScreen() {
   const requested = location.hash.slice(1);
+  if(requested==="account"&&!byId("account-panel").open)byId("account-panel").showModal();
   const allowed = screens.includes(requested) && (requested === "request" || analysis);
-  const screen = allowed ? requested : "request";
-  if (requested && requested !== screen) history.replaceState(null, "", "#request");
-
+  const screen = allowed ? requested : (requested==="home" || cloud?.request || store.list().length ? "home" : "request");
+  if (requested && requested !== screen) history.replaceState(null, "", "#"+screen);
+  const atHome = screen === "home";
+  byId("home").hidden = !atHome;
+  document.querySelector(".main").hidden = atHome;
+  document.querySelector(".app-rail").hidden = atHome;
+  if (atHome) home.render();
 
   byId("request").hidden = screen !== "request";
-  byId("review").hidden = screen === "request";
+  if(screen==="request")byId("start-tools").querySelector("[data-action]").hidden=!readRecent().length;
+  byId("review").hidden = atHome || screen === "request";
   byId("scope-panel").hidden = screen !== "review";
   byId("questions-panel").hidden = screen !== "questions";
   map.show(screen==="scopemap");
-  tools.show(screen);
+  tools.show(atHome ? "request" : screen);
   for (const a of document.querySelectorAll(".segment a")) {
     if (a.hash === "#"+screen) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
   }
   const requestNav = byId("request-nav");
   const resultNav = byId("result-nav");
   resultNav.hidden = !analysis;
+  byId("project-links").hidden=atHome||screen==="request";
+  byId("recent-shortcuts").hidden=screen!=="request";
+  if(!byId("project-links").hidden){
+    byId("current-project").textContent=byId("review-title").textContent;
+    for(const link of byId("project-links").querySelectorAll("a")){
+      if(link.hash==="#"+screen)link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    }
+  }
   for (const [link, current] of [[requestNav, screen === "request"], [resultNav, screen !== "request"]]) {
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -1177,7 +1208,7 @@ function showScreen() {
     refreshDraft();
     renderDocument();
   }
-  if (screen !== "request" && activeScreen === "request") {
+  if (!atHome && screen !== "request" && activeScreen === "request") {
     const arc = byId("score-arc");
     if (!reducedMotion.matches) arc.animate([{strokeDasharray:"0 100"},{strokeDasharray:arc.style.strokeDasharray}],
       {duration:800,easing:"ease-out"});
@@ -1207,7 +1238,9 @@ function showReview() {
 }
 
 byId("request-nav").onclick = () => {
-  if (activeScreen === "request") return;
+  if (activeScreen === "request" && !pendingProject) return;
+  pendingProject=undefined;
+  byId("draft-project").hidden=true;
   message.value = "";
   setType("Website");
   domainSelect.value = "";
@@ -1216,6 +1249,8 @@ byId("request-nav").onclick = () => {
   byId("analysis-status").textContent = "";
 };
 document.querySelector(".review-header a[href='#request']").onclick = () => {
+  pendingProject=undefined;
+  byId("draft-project").hidden=true;
   message.value = analyzedRequest;
   setType(analyzedType);
   domainSelect.value = analyzedDomain;
@@ -1224,6 +1259,10 @@ document.querySelector(".review-header a[href='#request']").onclick = () => {
 };
 
 function loadTemplate(request) {
+  if(activeScreen!=="request"||!request){
+    pendingProject=undefined;
+    byId("draft-project").hidden=true;
+  }
   byId("templates-panel").close();
   location.hash = "request";
   message.value = request;
@@ -1232,7 +1271,7 @@ function loadTemplate(request) {
   clearRequestError();
   byId("analysis-status").textContent = "";
   updateRequestHint();
-  message.focus();
+  requestAnimationFrame(()=>message.focus());
 }
 
 byId("load-hospital").addEventListener("click", () => loadTemplate(hospitalRequest));
@@ -1274,7 +1313,7 @@ byId("request-form").addEventListener("submit", async (event) => {
 
   const projectType = selectedType();
   const industryOverride = domainSelect.value;
-  const sameRequest = Boolean(analysis) && request === analyzedRequest;
+  const sameRequest = !pendingProject && Boolean(analysis) && request === analyzedRequest;
   if (sameRequest && industryOverride === analyzedDomain && projectType === analyzedType) {
     byId("analysis-status").textContent = "";
     showReview();
@@ -1285,8 +1324,11 @@ byId("request-form").addEventListener("submit", async (event) => {
   try {
     const sample = projectType === "Website" && !industryOverride && demos.get(normalizeRequest(request));
     const nextAnalysis = sample ? applyDomainRules(demoAnalysis(request, sample),request,industryOverride,projectType) : await analyzeLive(request, industryOverride, projectType);
-    const prior = readRecent().find(item =>
+    const prior = pendingProject || (sample&&!cloud?.demo) ? undefined : readRecent().find(item =>
       item.request === request && item.type === projectType && item.domain === industryOverride);
+    projectId=pendingProject||prior?.id;
+    pendingProject=undefined;
+    byId("draft-project").hidden=true;
     const previousApprovals = new Set(prior?.approvals);
     if (sameRequest && !prior) {
       for (const [index, suggestion] of analysis.suggestions.entries()) {
@@ -1312,6 +1354,10 @@ byId("request-form").addEventListener("submit", async (event) => {
       pages: nextAnalysis.pages ?? [],
     };
     analysis.workspace=prior?.analysis.workspace ?? analysis.workspace ?? (sameRequest ? priorWorkspace : undefined);
+    for(const f of analysis.findings){
+      const original=prior?.analysis.findings.find(p=>p.start===f.start&&p.quote===f.quote&&p.label===f.label);
+      f.uid=original?.uid||"requirement:"+uuid();
+    }
     previousEdits = prior?.previousEdits ?? (sameRequest ? previousEdits : "");
     renderAnalysis(prior ?? (sameRequest ? {scope} : undefined), previousApprovals);
     generatedBrief = buildBrief();
@@ -1386,6 +1432,100 @@ function copyQuestions(includeAnswered) {
 byId("copy-questions").onclick = () => copyQuestions(false);
 byId("copy-all").onclick = () => copyQuestions(true);
 
+function projectTools(title){
+  byId("tools-title").textContent=title;
+  const body=element("div","tool-content");
+  byId("tools-body").replaceChildren(body);
+  byId("project-tools").showModal();
+  return body;
+}
+for(const trigger of document.querySelectorAll("[data-agreements]"))trigger.onclick=()=>{
+  refreshDraft();
+  const body=projectTools("ScopeMatch · Client approval");
+  const owner=analysis.workspace,project=projectId;
+  agreementDesk(body,project?cloud:null,project,byId("review-title").textContent,draft.value,owner.versions,a=>{
+    if(project!==projectId||owner!==analysis.workspace||a.status!=="approved"||a.project_id!==project)return;
+    if(owner.proposal){notify("Finish the current change review first.");return;}
+    if(owner.versions.some(v=>v.agreementId===a.id))return;
+    owner.versions.push({agreementId:a.id,agreementVersion:a.version,signer:a.signer,
+      text:a.brief,time:a.submitted_at,request:"",changes:[],priorDraft:draft.value});
+    saveRecent();updateDraftControls();
+    byId("project-tools").close();
+    if(location.hash==="#changes")tools.show("changes");else location.hash="changes";
+  });
+  if(!cloud&&project){
+    const login=element("button","button primary","Sign in to share");
+    login.onclick=()=>{byId("project-tools").close();byId("account-panel").showModal();};
+    body.append(login);
+  }
+};
+byId("match-open").onclick=()=>{
+  const body=projectTools("ScopeMatch");
+  const open=analysis.questions.filter((_,i)=>!replies[i]);
+  shareReview(body,projectId?cloud:null,projectId,open,(prompt,answer)=>{
+    const index=analysis.questions.findIndex(q=>q.prompt===prompt);
+    if(index<0||replies[index])return;
+    const row=byId("questions").children[index].querySelector("details");
+    const field=row.querySelector("textarea");
+    if(field.value&&field.value!==answer&&!confirm("Replace the reply in the editor? Saved history stays intact."))return;
+    byId("project-tools").close();row.open=true;field.value=answer;
+    field.dispatchEvent(new Event("input"));field.focus();
+  });
+};
+byId("journey").onclick=()=>{
+  const item=store.list().find(p=>p.id===projectId);
+  if(!item)return notify("Save this project first.");
+  const body=projectTools("Project history");
+  const source=confirmedAnswers(analysis,scope).find(a=>a?.id==="deadline")?.text||analysis.deadline?.quote||"";
+  const date=element("input"),label=element("label","","Planning deadline");
+  date.type="date";date.value=item.due??explicitDate(source);
+  const save=element("button","button secondary","Save date");
+  const reminder=element("button","text-button","Calendar & reminders");
+  const info=element("p","help",dueLabel(item.due)||"No planning date saved");
+  label.append(date);
+  body.append(label,element("small","help",source?"Client wording · "+source:"No client deadline given"),info,save,reminder);
+  function update(change){
+    const latest=store.list().find(p=>p.id===item.id);
+    if(!latest||!store.save({...latest,...change})){info.textContent="Couldn’t save. Reopen this project.";return false;}
+    return true;
+  }
+  save.onclick=()=>{
+    if(update({due:date.value,manualDue:true}))info.textContent=dueLabel(date.value)||"Planning date cleared";
+  };
+  reminder.onclick=()=>{
+    byId("project-tools").close();
+    history.pushState(null,"","#preview");showScreen();byId("sync").click();
+    const field=document.querySelector('dialog[open] input[aria-label="Local date and time"]');
+    if(field&&date.value&&!field.value){field.value=date.value+"T09:00";field.dispatchEvent(new Event("input"));}
+  };
+  const search=element("input"),list=element("div"),note=element("textarea"),add=element("button","button secondary","Save private note");
+  search.type="search";search.placeholder="Search evidence, replies and notes";search.ariaLabel=search.placeholder;
+  note.placeholder="Add context for your future self…";note.ariaLabel="Private project note";note.maxLength=1500;
+  body.append(element("h3","","Scope Memory"),note,add,element("h3","","Requirement Journey"),search,list);
+  const memory=item.memory||[];
+  const render=()=>{
+    const entries=[
+      ...Object.values(item.requirementOrigins||{}).map(f=>({...f,title:f.kind+" · "+f.label,text:f.quote})),
+      ...scope.events.map(e=>({...e,title:e.type+" · "+e.prompt})),
+      ...memory
+    ].sort((a,b)=>(b.at||0)-(a.at||0));
+    list.replaceChildren();
+    for(const e of entries){
+      if(![e.title,e.text].join(" ").toLowerCase().includes(search.value.toLowerCase().trim()))continue;
+      const card=element("section","history-card");
+      card.append(element("strong","",e.title),element("p","",e.text||""),element("small","help",e.at?new Date(e.at).toLocaleString():"Original project"));
+      list.append(card);
+    }
+    if(!list.children.length)list.textContent="No matching history.";
+  };
+  add.onclick=()=>{
+    if(!note.value.trim())return;
+    const event={at:Date.now(),title:"Private note",text:note.value.trim()};
+    if(update({memory:[...memory,event]})){memory.push(event);note.value="";search.value="";render();}
+  };
+  search.oninput=render;render();
+};
+
 async function copyQuestionText(text) {
   const status = byId("question-status");
   const field = byId("client-message");
@@ -1433,6 +1573,46 @@ const tools=studio({
   },
   refresh:()=>{refreshDraft();renderDocument();}
 });
+const home=installHome({
+  readRecent, openRecent, loadTemplate,
+  drafts:()=>store.list().filter(item=>item.pendingBrief&&!item.archived),
+  signedIn:!!cloud,demo:!!cloud?.demo,
+  missingCount(entry,scope,answers){
+    const a=entry.analysis;
+    return scopeRows(a,entry.request,scope,mapModel(a,entry.request,scope),answers)
+      .filter(row=>row.kind==="missing").length;
+  },
+  setArtwork(entry,key){
+    const match=store.list().find(item=>item.id===entry.id);
+    if(!match)return false;
+    if(key)match.artwork=key;
+    else delete match.artwork;
+    if(!store.save(match))return false;
+    if(byId("recent-panel").open)manager.render();
+    return true;
+  },
+});
+if(cloud?.seed){
+  for(const request of [hospitalRequest,clinicRequest])store.save({request,type:"Website",domain:"",answers:[],approvals:[],sample:true,
+    analysis:applyDomainRules(demoAnalysis(request,demos.get(normalizeRequest(request))),request,"","Website")});
+}
+const manager=projectManager({store,cloud,open:openRecent,iconButton:home.iconButton,
+  update(){renderShortcuts();home.render();}});
+if(cloud?.request){
+  const bring=byId("bring-projects");
+  try{
+    const imported=new Set(store.list().map(item=>item.importedFrom));
+    bring.hidden=!localProjects(localStorage).some(p=>!p.archived&&!p.sample&&!imported.has(p.id));
+  }catch{ /* The project library also offers manual import. */ }
+  bring.onclick=()=>{
+    manager.show();byId("recent-panel").showModal();byId("project-import").click();
+  };
+}
+for(const trigger of document.querySelectorAll("[data-create]"))trigger.onclick=()=>manager.create();
+byId("history-nav").onclick=()=>byId("journey").click();
+byId("guest-continue").onclick=()=>byId("account-panel").close();
+byId("guest-continue").hidden=!!cloud;
+home.render();
 renderShortcuts();
 updateRequestHint();
 window.addEventListener("hashchange", showScreen);

@@ -25,7 +25,7 @@ async function exercise(entry) {
       else frame.src="/";
     });
     const $=selector=>frame.contentDocument.querySelector(selector);
-    $("#recent-shortcuts button").click();
+    $(reload ? "#recent-shortcuts button" : "#home-projects .project-row").click();
     assert($("#source-message").textContent===entry.request,"source");
     assert($("#approvals input").checked,"approval");
     assert($("#draft").value===entry.edited,"manual draft");

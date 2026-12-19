@@ -18,7 +18,7 @@ function key(type, ...parts) {
 }
 
 export const questionId = q => key("question", q.id || null, q.label, q.prompt);
-export const requirementId = f => key("requirement", f.start, f.quote, f.label);
+export const requirementId = f => /^requirement:[a-z0-9-]{3,64}$/.test(f.uid) ? f.uid : key("requirement", f.start, f.quote, f.label);
 export const decisionId = slot => "decision:" + slot;
 
 // Retain the existing Scope associations, but never pick one of several

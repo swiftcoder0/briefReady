@@ -7,6 +7,7 @@
   <title>BriefReady</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="home/home.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -19,13 +20,84 @@
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
 <symbol id="i-logo" viewBox="0 0 32 32"><path d="M3 10 16 3l13 7-13 7Z" fill="currentColor" stroke="none"/><path d="m4 16 12 6.5L28 16M4 22l12 6.5L28 22" stroke-width="3"/></symbol></svg>
 
+<section id="home" hidden aria-labelledby="home-title">
+  <header class="home-head">
+    <a class="home-logo" href="#home"><i aria-hidden="true"></i>BriefReady</a>
+    <nav aria-label="Home navigation">
+      <a href="#home" aria-current="page">Home</a>
+      <button data-panel="recent-panel">My projects</button>
+      <button data-action="sync">Calendar</button>
+    </nav>
+    <div class="home-tools">
+      <button class="login-link" data-panel="account-panel">Sign in</button>
+      <button class="icon-button" data-panel="guide" aria-label="How it works" title="How it works"><svg class="icon"><use href="#i-unclear"/></svg></button>
+      <button class="icon-button" id="home-theme"><svg class="icon"><use href="#i-moon"/></svg></button>
+      <button id="home-profile" data-panel="settings-panel" aria-label="Profile and settings"><span></span><strong></strong><svg class="icon"><use href="#i-down"/></svg></button>
+    </div>
+  </header>
+  <div class="home-wrap">
+    <div class="welcome">
+      <div><h1 id="home-title" tabindex="-1"></h1>
+        <p>Turn a client message into a project plan.</p>
+        <textarea id="home-paste" rows="2" aria-label="Paste a new client request" placeholder="Paste a client message to start a new brief…" maxlength="12000"></textarea>
+        <div class="welcome-actions"><button class="home-primary" id="home-new">Start brief →</button>
+        <button data-create>+ New project</button></div>
+      </div>
+      <img src="home/welcome.webp" alt="" fetchpriority="high">
+    </div>
+    <button class="text-button" id="bring-projects" hidden>Have projects on this browser? Choose which to import →</button>
+    <div class="home-bottom">
+      <section><div class="projects-title"><h2>My projects</h2><button data-panel="recent-panel">View all →</button></div>
+        <div id="home-projects"></div></section>
+      <aside id="home-next"></aside>
+    </div>
+    <h2>Quick actions</h2>
+    <div class="shortcuts">
+      <button id="home-file"><i></i>Add text file</button>
+      <button data-action="questions"><i></i>Ask client</button>
+      <button data-panel="rate-panel"><i></i>Estimate cost</button>
+      <button data-action="preview"><i></i>Preview brief</button>
+      <button data-action="approval"><i></i>Client approval</button>
+      <button data-action="checks"><i></i>Review checklist</button>
+    </div>
+    <input type="file" accept=".txt,text/plain" id="text-file" hidden>
+    <p role="alert" id="file-error"></p>
+    <button class="home-primary home-chat" data-action="chat-launch">✦ &nbsp;Ask BriefReady</button>
+  </div>
+</section>
+<dialog id="icon-picker" aria-labelledby="art-title">
+  <div class="panel-heading"><h2 id="art-title">Project icon</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+  <p id="art-project" class="help"></p>
+  <button id="art-reset" class="text-button">Use automatic icon</button>
+  <div id="art-options"></div><p id="art-error" role="alert"></p>
+</dialog>
+<dialog id="pick-project" aria-labelledby="pick-title"><div class="panel-heading"><h2 id="pick-title">Choose a project</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+  <div id="project-options"></div>
+</dialog>
+<dialog id="rate-panel" aria-labelledby="rate-title"><div class="panel-heading"><h2 id="rate-title">Estimate cost</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+  <p class="help">Quick calculation only. This won’t change a project budget.</p>
+  <label>Estimated hours<input id="hours" type="number" min="0" step="any" placeholder="e.g. 20"></label>
+  <label>Hourly rate (₹)<input id="rate" type="number" min="0" step="any" placeholder="e.g. 750"></label>
+  <output for="hours rate" id="total">Enter hours and rate</output>
+</dialog>
 <header class="app-rail">
-  <a class="brand" href="#request"><svg class="icon" aria-hidden="true"><use href="#i-logo"/></svg> BriefReady</a>
+  <a class="brand" href="#home"><svg class="icon" aria-hidden="true"><use href="#i-logo"/></svg> BriefReady</a>
   <button id="menu-toggle" aria-label="Toggle navigation" aria-controls="workspace-nav" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   <nav id="workspace-nav" aria-label="Workspace">
+    <a href="#home"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg> Home</a>
     <a id="request-nav" href="#request"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> New brief</a>
     <a id="result-nav" href="#review" hidden><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg> Analysis</a>
-    <button data-panel="recent-panel"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Recent briefs</button>
+    <div id="project-links" hidden>
+      <p id="current-project" class="eyebrow"></p>
+      <a href="#scopemap"><svg class="icon"><use href="#i-layers"/></svg> ScopeMap</a>
+      <a href="#questions"><svg class="icon"><use href="#i-message"/></svg> Questions</a>
+      <button id="approval-nav" data-agreements><svg class="icon"><use href="#i-shield"/></svg> Client approval</button>
+      <a href="#changes"><svg class="icon"><use href="#i-edit"/></svg> Changes</a>
+      <a href="#preview"><svg class="icon"><use href="#i-file"/></svg> Brief</a>
+      <button id="history-nav"><svg class="icon"><use href="#i-clock"/></svg> History</button>
+    </div>
+    <button data-panel="recent-panel"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> My projects</button>
+    <button data-panel="account-panel">Sign in</button>
     <button data-panel="templates-panel"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Templates</button>
     <button data-panel="guide"><svg class="icon"><use href="#i-unclear"/></svg> How it works</button>
     <div id="recent-shortcuts"></div>
@@ -34,13 +106,57 @@
   </nav>
 </header>
   <dialog id="settings-panel"><div class="panel-heading"><h2>Settings</h2><form method="dialog"><button class="text-button">Close</button></form></div><h3>Appearance</h3><div id="themes" class="actions"><button class="button" data-theme="light">Light</button><button class="button" data-theme="dark">Dark</button><button class="button" data-theme="system">System</button></div>
+<label class="home-name">Display name on this browser<input id="display-name" maxlength="22" autocomplete="given-name" placeholder="Your first name"></label>
+<label class="home-name"><input id="art-mode" type="checkbox"> Use colourful 3D project icons</label>
 <h3>Privacy</h3><label class="privacy-option"><input id="settings-mask" type="checkbox"> Mask personal details before live AI requests</label><p class="help">Masking replaces detected emails, phone numbers, URLs and UPI IDs. Remove names and other private information yourself.</p>
     <div id="mask-preview" hidden><strong>Masked preview</strong><p id="safe-preview"></p></div>
   </dialog>
-  <dialog id="recent-panel" aria-labelledby="recent-title"><div class="panel-heading"><h2 id="recent-title">Recent briefs</h2><form method="dialog"><button class="text-button">Close</button></form></div>
-    <p class="help">Your latest briefs in this browser.</p><div id="recent-list" class="panel-list"></div>
+  <dialog id="recent-panel" aria-labelledby="recent-title"><div class="panel-heading"><h2 id="recent-title">My projects</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+    <div class="actions"><button id="project-create" class="button primary">+ New project</button><button id="project-import" class="text-button" hidden>Import from this browser</button></div>
+    <p id="library-note" class="help">Saved in this browser</p>
+    <div class="actions library-filter"><input id="project-search" type="search" aria-label="Search projects" placeholder="Search projects, clients or requirements"><select id="archive-filter" aria-label="Project status"><option value="active">Active</option><option value="archived">Archived</option></select></div>
+    <div id="recent-list" class="panel-list"></div>
   </dialog>
+  <dialog id="project-editor" aria-labelledby="project-editor-title">
+    <div class="panel-heading"><h2 id="project-editor-title">New project</h2><form method="dialog"><button class="text-button">Cancel</button></form></div>
+    <form id="project-form">
+      <label>Project name<input id="project-name" required maxlength="90" placeholder="CityCare website"></label>
+      <label>Client (optional)<input id="project-client" maxlength="90" placeholder="CityCare Hospital"></label>
+      <label id="project-type-field">Project type<select id="project-kind"></select></label>
+      <p id="editor-note" class="help"></p>
+      <button class="button primary">Save project</button>
+    </form>
+  </dialog>
+  <dialog id="project-tools" aria-labelledby="tools-title">
+    <div class="panel-heading"><h2 id="tools-title"></h2><form method="dialog"><button class="text-button">Close</button></form></div>
+    <div id="tools-body"></div>
+  </dialog>
+  <dialog id="account-panel" aria-labelledby="account-title">
+    <div class="panel-heading"><h2 id="account-title">Your workspace</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+    <p id="account-note" role="status">Checking cloud access…</p>
+    <form id="auth-form" hidden>
+      <button id="google-login" class="button secondary" type="button" hidden>Continue with Google</button>
+      <label>Email address<input id="login-email" autocomplete="email" type="email" required></label>
+      <label id="password-field">BriefReady password<input id="login-password" type="password" autocomplete="current-password" required></label>
+      <input id="login-code" type="text" aria-label="Email code" autocomplete="one-time-code" inputmode="numeric" placeholder="One-time code" hidden>
+      <button class="button primary" id="auth-submit">Sign in</button>
+      <div id="auth-options">
+        <button type="button" class="text-button" id="auth-register">Create account</button>
+        <details><summary>Other sign-in options</summary><button type="button" class="text-button" id="auth-link">Email me a sign-in link</button></details>
+      </div>
+      <button type="button" class="text-button" id="auth-reset" hidden>Start over</button>
+    </form>
+    <button id="guest-continue" class="text-button">Continue as guest</button>
+    <button class="text-button" id="account-reload" hidden>Reload</button>
+    <button class="text-button" id="retry-sync" hidden>Retry saving</button>
+    <button class="text-button" id="logout" hidden>Sign out</button>
+  </dialog>
+  <button id="sync-status" data-panel="account-panel" hidden aria-live="polite"></button>
   <dialog id="templates-panel" aria-labelledby="templates-title"><div class="panel-heading"><h2 id="templates-title">Templates</h2><form method="dialog"><button class="text-button">Close</button></form></div>
+    <div id="demo-entry" hidden>
+      <button id="demo-login" class="button secondary" type="button">Explore a demo workspace</button>
+      <small>Separate sample projects. Edits last only in this tab.</small>
+    </div>
     <p class="help">Choose an example to open in the editor.</p>
     <div class="panel-list"><button class="button secondary" id="load-hospital">Hospital website · Offline demo sample</button><button class="button secondary" id="load-sample">Clinic website · Offline demo sample</button></div>
   </dialog>
@@ -84,13 +200,14 @@
     <span class="crumb">Workspace</span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg> <strong id="crumb-current">New brief</strong>
     <button class="text-button" data-panel="guide"><svg class="icon" aria-hidden="true"><use href="#i-unclear"/></svg> How it works</button>
     <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch to dark mode">
-      <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>
-      <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg id="i-moon" class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>
+      <svg id="i-sun" class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
     </button>
   </div>
   <div id="workspace">
     <section id="request" aria-labelledby="request-title">
       <div class="intake-intro">
+        <button id="draft-project" data-panel="recent-panel" class="text-button" hidden></button>
         <canvas id="signature" width="320" height="206" aria-hidden="true"></canvas>
         <h1 id="request-title" tabindex="-1">Just paste it<span>.</span></h1>
         <p>See what your client wants and what to ask next.</p>
@@ -115,6 +232,12 @@
         <p id="analysis-status" role="status"></p>
       </form>
       <button class="text-button sample" data-panel="templates-panel"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Try an offline example <svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+      <div id="start-tools">
+        <button id="start-file"><i></i>Import text</button>
+        <button data-create><i></i>New project</button>
+        <button data-panel="rate-panel"><i></i>Estimate cost</button>
+        <button data-action="preview"><i></i>Preview brief</button>
+      </div>
     </section>
 
     <section id="review" hidden aria-labelledby="review-title">
@@ -122,6 +245,7 @@
         <div><p class="eyebrow" id="project-meta"></p><h1 id="review-title" tabindex="-1"></h1></div>
         <div class="actions">
           <strong id="map-readiness" hidden></strong>
+          <button class="button secondary" id="journey">Project history</button>
           <button class="button secondary" id="view-request" hidden>View request</button>
           <a class="button secondary" href="#request"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg> Edit request</a>
           <button id="copy-analysis" class="icon-button secondary" aria-label="Copy brief" title="Copy brief"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
@@ -203,9 +327,11 @@
         </div>
         <p id="question-status" role="status"></p>
         <textarea id="client-message" rows="4" readonly hidden aria-label="Questions to copy"></textarea>
+        <div class="actions"><button class="button secondary" id="match-open">ScopeMatch · Share questions</button>
+          <button class="button secondary" data-agreements>Client approval</button></div>
         <ol id="questions"></ol>
       </section>
-      <section id="changes" hidden><h2 id="changes-title" tabindex="-1">Impact preview</h2><div id="impact"></div></section>
+      <section id="changes" hidden><div class="panel-heading"><h2 id="changes-title" tabindex="-1">Impact preview</h2><button class="button secondary" data-agreements>Client approvals</button></div><div id="impact"></div></section>
       <section id="preview" hidden>
         <div class="panel-heading">
           <div><h2 id="preview-title" tabindex="-1">Project brief</h2><p class="help" id="draft-state"></p></div>
@@ -219,7 +345,7 @@
         </div>
         <p id="draft-notice" role="status" hidden>Details changed. Your edits are preserved. Choose Use generated brief to review the update.</p>
         <p class="help" id="export-status" role="status"></p>
-        <div class="actions"><button id="checks" class="text-button">Acceptance criteria</button><button id="sync" class="text-button">Calendar & reminders</button></div>
+        <div class="actions"><button class="button secondary" data-agreements>ScopeMatch · Client approval</button><button id="checks" class="text-button">Acceptance criteria</button><button id="sync" class="text-button">Calendar & reminders</button></div>
         <article id="document" aria-label="Editable project brief"></article>
         <textarea id="draft" rows="26" hidden spellcheck="true" aria-label="Brief Markdown"></textarea>
       </section>

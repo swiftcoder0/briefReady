@@ -32,6 +32,14 @@ test("health responds without credentials or configuration details", async () =>
 });
 
 const cloud = {publicHost:true, trustProxy:true};
+test("home module, stylesheet and local illustrations are served", async () => {
+  for(const [name,type] of [["home.mjs","text/javascript"],["home.css","text/css"],["welcome.webp","image/webp"],["actions.webp","image/webp"],["projects.webp","image/webp"],["industries.webp","image/webp"],["specialties.webp","image/webp"]]){
+    const response=await probe({},()=>({}),"GET","/home/"+name);
+    assert.equal(response.status,200,name);
+    assert.ok(response.headers["content-type"].startsWith(type),name);
+    assert.ok(response.body.length>0,name);
+  }
+});
 const proxy = {host:"service.internal:3000", "x-forwarded-host":"brief.example.com", "x-forwarded-proto":"https"};
 // An empty POST reaching request validation returns 400; rejected origins return 403.
 for (const [name, options, headers, status] of [

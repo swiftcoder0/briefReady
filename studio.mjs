@@ -39,6 +39,10 @@ function appearance(){
     document.documentElement.classList.toggle("dark",dark);
     quickTheme.title=dark?"Switch to light mode":"Switch to dark mode";
     quickTheme.setAttribute("aria-label",quickTheme.title);
+    const homeTheme=$("home-theme");
+    homeTheme.title=quickTheme.title;
+    homeTheme.setAttribute("aria-label",quickTheme.title);
+    homeTheme.querySelector("use").setAttribute("href",dark?"#i-sun":"#i-moon");
     for(const b of choices)b.setAttribute("aria-pressed",String(theme===b.dataset.theme));
   }
   function selectTheme(value){
@@ -473,7 +477,8 @@ export function studio({get,save,copy,refresh,reply,adopt,redraw,graph,inspect})
     }
     const history=el("details");
     history.append(el("summary","Approved versions · "+versions.length));
-    versions.forEach((v,i)=>history.append(el("h4","v"+(i+1)+" · "+new Date(v.time).toLocaleString()),el("pre",v.text),
+    versions.forEach((v,i)=>history.append(el("h4","v"+(i+1)+" · "+new Date(v.time).toLocaleString()+
+      (v.agreementId?" · ScopeMatch v"+v.agreementVersion+" · "+v.signer:" · Manual approval")),el("pre",v.text),
       button("Copy v"+(i+1),()=>copy(v.text))));
     for(const v of versions){
       if(v.priorDraft&&v.priorDraft!==v.text)history.append(button("Restore draft before v"+(versions.indexOf(v)+1),()=>{

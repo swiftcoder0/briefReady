@@ -69,7 +69,7 @@ test("verified decision status is consistent with the restored score",async()=>{
   const d=projectScope(analysis,request,restored).nodes.find(n=>n.id==="decision:deadline");
   assert.equal(d.requirementStatus,"confirmed");
   assert.equal(d.resolution,"verified");
-  assert.equal(score(restored),33);
+  assert.equal(score(restored),40);
 });
 
 test("multiple decisions retain complete response but confirm only the supported clauses",async()=>{
@@ -84,10 +84,10 @@ test("multiple decisions retain complete response but confirm only the supported
   assert.equal(e.assessment.quote,"Launch "+date);
   assert.equal(score(s),0);
   assert.ok(confirmReply(s,deadline,e));
-  assert.equal(score(s),33);
+  assert.equal(score(s),40);
   assert.ok(!brief(s).includes(range));
   assert.ok(confirmReply(s,budget,other));
-  assert.equal(score(s),67);
+  assert.equal(score(s),80);
   assert.equal(projectScope(analysis,request,s).responses[0].text,text);
 });
 
@@ -104,12 +104,12 @@ test("vague, asked, pending, human review, reload, edit protection and reopen",a
   await assessReply(s,deadline,e,{},()=>assert.fail());
   assert.equal(score(s),0);
   assert.ok(confirmReply(s,deadline,e));
-  assert.equal(score(s),33);
+  assert.equal(score(s),40);
   assert.ok(brief(s).includes(date));
   const entry=recentEntry({scope:s,analysis,request,draft:"Manual",generatedBrief:brief(s),previousEdits:"Old"});
   assert.equal(entry.edited,"Manual");
   const restored=restoreScope(analysis,JSON.parse(JSON.stringify(entry)));
-  assert.equal(score(restored),33);
+  assert.equal(score(restored),40);
   recordScopeEvent(restored,deadline,"reopened");
   assert.equal(score(restored),0);
   assert.ok(!brief(restored).includes(date));

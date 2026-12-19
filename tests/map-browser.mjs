@@ -7,7 +7,8 @@ import {join,resolve} from "node:path";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {once} from "node:events";
-const scenes="guide guide-phone loading intake studio phone analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
+const scenes="projects projects-phone home-first home home-phone home-flow home-saved guide guide-phone loading intake studio phone analysis tooltip clarify mind missing unclear confirmed awaiting blockers inferred excluded tree tree-missing selected expanded verified mobile large shared restaurant sparse commerce tablet exercise".split(" ");
+scenes.push("cloud","password","demo-login","match-client","demo-phone","agreement");
 function fixture(scene){
   let title="Shop website",industry="E-commerce",features=["Product catalogue","Shopping cart","Checkout","Order tracking"],optional=["Gift cards","Product reviews"];
   if(scene==="large"){
@@ -38,15 +39,266 @@ async function sceneTest(name,entry){
   const pause=()=>new Promise(r=>setTimeout(r,110));
   const frame=document.createElement("iframe");
   frame.style="border:none;width:100%;height:100%;display:block";
-  if(["mobile","phone","guide-phone"].includes(name))frame.style.width="390px";
+  if(["mobile","phone","guide-phone","home-phone","projects-phone","demo-phone"].includes(name))frame.style.width="390px";
   document.body.append(frame);
   if(entry){
     assert(localStorage.length===0,"occupied");
     localStorage.setItem("briefready.recent.v1",JSON.stringify([entry]));
   }
-  await new Promise(resolve=>{frame.onload=resolve;frame.src=name.startsWith("guide")?"/?guide=scopemap":"/";});
+  const accountScene=["cloud","password","demo-login","match-client","demo-phone","agreement"].includes(name);
+  await new Promise(resolve=>{frame.onload=resolve;frame.src=name==="match-client"?"/home/review.html?fixture=account#match=12345678-1111-1111-1111-123456789abc":accountScene?"/?fixture=account":name.startsWith("guide")?"/?guide=scopemap":name.startsWith("home")?"/":"/#request";});
+  if(accountScene){
+    const find=s=>frame.contentDocument.querySelector(s);
+    const click=s=>find(s).click();
+    const until=async f=>{for(let i=0;i<25;i++){if(f())return;await pause();}throw Error("Timed out "+f);};
+    if(name==="match-client"){
+      await until(()=>find(".client-review textarea"));
+      assert(!find("#workspace-nav"),"isolated client");
+      find(".client-review textarea").value="By May 5";click(".client-review button");
+      await until(()=>find(".client-review p").textContent.includes("Replies sent"));
+      return "client answers";
+    }
+    await until(()=>find("#auth-form")&&!find("#auth-form").hidden);
+    click("#workspace-nav [data-panel=account-panel]");
+    if(name.startsWith("demo-")){
+      const fits=s=>find(s).scrollWidth<=find(s).clientWidth+1;
+      assert(fits("#account-panel"),"login fits");
+      find("#account-panel").close();
+      click("#workspace-nav [data-panel=templates-panel]");click("#demo-login");
+      await until(()=>find("#logout")?.textContent==="Leave demo");
+      click("#workspace-nav [data-panel=recent-panel]");
+      assert(find("#project-import").hidden&&find(".project-open"),"private demo");
+      click(".project-open");await pause();click("#journey");
+      find(".tool-content textarea").value="Call on Monday";click(".tool-content button:nth-of-type(3)");
+      assert(find(".history-card").textContent.includes("Monday"),"memory");
+      find(".tool-content input[type=date]").value="2030-03-31";click(".tool-content button");
+      assert(JSON.parse(sessionStorage.getItem("br.demo")).some(p=>p.due==="2030-03-31"),"deadline");
+      assert(!localStorage.getItem("briefready.recent.v1"),"guest isolated");
+      assert(fits("#project-tools"),"project history fits");
+      click(".tool-content button:nth-of-type(2)");
+      await until(()=>find('input[aria-label="Local date and time"]')?.value==="2030-03-31T09:00");
+      return "demo, history and planning";
+    }
+    find("#login-email").value="sample@example.com";
+    if(name==="password"){
+      click("#auth-register");find("#login-password").value="fixture-only";
+      click("#auth-submit");await until(()=>find("#account-note").textContent.includes("confirmation"));
+      find("#login-password").value="fixture-only";click("#auth-submit");
+      await until(()=>find("#account-note")?.textContent.includes("Signed in"));
+      assert(!sessionStorage.getItem("br.account").includes("fixture-only"),"no password saved");
+      return "signup and password login";
+    }
+    click("#auth-options summary");click("#auth-link");
+    click("#auth-submit");await until(()=>!find("#login-code").hidden);
+    find("#login-code").value="123456";click("#auth-submit");
+    await until(()=>find("#account-note")?.textContent.includes("Signed in"));
+    assert(!find("#bring-projects").hidden&&!find("#home-projects .project-row"),"no automatic upload");
+    frame.contentWindow.confirm=()=>true;click("#bring-projects");click(".library-row .text-button");
+    await until(()=>find("#sync-status").textContent==="Saved to cloud");
+    click("#project-import");
+    assert(find(".project-open").textContent.includes("Shop website"),"imported");
+    assert(JSON.parse(localStorage.getItem("briefready.recent.v1")).length===1,"original remains local");
+    click(".project-open");await pause();
+    if(name==="agreement"){
+      const owner=frame.contentWindow;
+      const open=async()=>{
+        click("#approval-nav");
+        await until(()=>find("#tools-body .primary")?.textContent.includes("· v"));
+      };
+      const issue=async()=>{
+        click("#tools-body input[type=checkbox]");await until(()=>find("#tools-body .primary:enabled"));click("#tools-body .primary");
+        await until(()=>find("#tools-body input[readonly]"));
+        return find("#tools-body input[readonly]").value;
+      };
+      const client=document.createElement("iframe");
+      document.body.append(client);client.style="width:390px;height:850px";
+      const cf=s=>client.contentDocument.querySelector(s);
+      const downloadRecord=async(win,button)=>{
+        let file,fileName;
+        const create=win.URL.createObjectURL,click=win.HTMLAnchorElement.prototype.click;
+        try{
+          win.URL.createObjectURL=blob=>{file=blob;return create.call(win.URL,blob);};
+          win.HTMLAnchorElement.prototype.click=function(){fileName=this.download;};
+          button.click();
+          assert(fileName?.endsWith(".txt"),"agreement file");
+          return await file.text();
+        }finally{win.URL.createObjectURL=create;win.HTMLAnchorElement.prototype.click=click;}
+      };
+      const visit=async url=>{
+        const target=new URL(url);target.searchParams.set("fixture","account");
+        target.searchParams.set("visit",Math.random());
+        await new Promise(resolve=>{client.onload=resolve;client.src=target.href;});
+        await until(()=>cf(".agreement"));
+        assert(!cf("#workspace-nav"),"standalone review");
+      };
+      const submit=async reject=>{
+        await until(()=>cf("fieldset"));
+        const doc=client.contentDocument;
+        assert(doc.documentElement.scrollWidth<=390,"client phone overflow");
+        const sign=cf("input[autocomplete=name]");
+        sign.value="Demo client";sign.dispatchEvent(new Event("input",{bubbles:true}));
+        assert(cf("form button").disabled,"blocked empty approval");
+        doc.querySelectorAll("fieldset").forEach((row,i)=>row.querySelector(reject&&!i?"[value=reject]":"[value=accept]").click());
+        assert(cf("form button").disabled,"consent or reason required");
+        if(reject){
+          cf("textarea").value="Change the first item";cf("textarea").dispatchEvent(new Event("input",{bubbles:true}));
+        }else cf("input[type=checkbox]").click();
+        cf("form button").click();await until(()=>cf(".agreement-result"));
+        assert(cf(".agreement-result").textContent.includes(reject?"Changes requested":"Approved"),"receipt");
+      };
+      owner.location.hash="preview";await pause();await open();
+      const first=await issue();await visit(first);await submit(true);
+      click("#tools-body .actions .secondary");
+      await until(()=>find("#tools-body .rejected"));
+      assert(find("#tools-body").textContent.includes("Change the first item")&&!find("#tools-body").textContent.includes("Use in ScopeGuard"),"rejection preserved");
+      find("#project-tools").close();
+      const edit=async text=>{
+        find("#draft").value+=text;find("#draft").dispatchEvent(new owner.Event("input"));
+        await pause();await until(()=>find("#sync-status").textContent==="Saved to cloud");
+      };
+      await edit("\nAgreed revision");await open();
+      const second=await issue();assert(second!==first,"new token");
+      await visit(second);await until(()=>cf("fieldset"));
+      assert(cf(".snapshot").textContent.includes("Agreed revision"),"revision visible");
+      find("#project-tools").close();await edit("\nLater edit");
+      await submit(false);
+      const receipt=await downloadRecord(client.contentWindow,cf(".agreement-result button"));
+      assert(receipt.includes("Agreed revision")&&!receipt.includes("Later edit"),"client record contents");
+      await visit(second);await until(()=>cf(".agreement p")?.textContent.includes("already answered"));
+      await open();await until(()=>find(".history-card .primary"));
+      assert(find("#tools-body").textContent.includes("draft has changed"),"stale copy warning");
+      assert(await downloadRecord(owner,find(".agreement-result button"))===receipt,"owner and client record match");
+      click(".history-card .primary");await until(()=>owner.location.hash==="#changes");
+      await until(()=>find("#impact details pre"));
+      assert(find("#impact details pre").textContent.endsWith("Agreed revision"),"baseline frozen");
+      assert(find("#draft").value.endsWith("Later edit"),"working edits preserved");
+      return "owner to phone client, reject, revise, approve, block replay, ScopeGuard baseline";
+    }
+    frame.contentWindow.location.hash="questions";await pause();
+    click("#match-open");await until(()=>find(".tool-content input[type=checkbox]"));
+    click(".tool-content button");
+    await until(()=>find(".history-card input[readonly]")).catch(e=>{throw Error(e.message+" "+find("#tools-body")?.textContent);});
+    assert(find(".history-card input").value.includes("/home/review.html#match="),"private review URL");
+    await fetch("/fixture-answer",{method:"POST"});
+    click(".tool-content > button:nth-of-type(2)");
+    await until(()=>find(".history-card blockquote"));
+    click(".history-card button");
+    assert(find("#questions details[open] textarea").value==="May 5 2030","review before confirmation");
+    return "simulated email, cloud import, link and reply";
+  }
   const doc=frame.contentDocument,w=frame.contentWindow,$=s=>doc.querySelector(s),all=s=>[...doc.querySelectorAll(s)];
   const click=s=>$(s).click();
+  if(name.startsWith("projects")){
+    const library=()=>click('#workspace-nav [data-panel="recent-panel"]');
+    const saved=()=>JSON.parse(localStorage.getItem("briefready.recent.v1"));
+    for(const client of ["CityCare","Hope"]){
+      library();click("#project-create");$("#project-name").value=client+" website";$("#project-client").value=client;
+      $("#project-form").requestSubmit();await pause();
+      assert(!$("#draft-project").hidden,"draft opened");
+      click("#load-hospital");click("#analyze");await pause();
+      assert(w.location.hash==="#review","analysed");
+    }
+    const [one,two]=saved();
+    assert(one.id!==two.id && one.analysis.findings[0].uid!==two.analysis.findings[0].uid,"cross-project IDs");
+    library();
+    const search=$("#project-search");
+    search.value="CityCare";search.dispatchEvent(new w.Event("input"));
+    assert(all(".project-open").length===1,"client search");
+    const press=label=>all(".library-row button").find(b=>b.textContent===label).click();
+    press("Archive");assert(!$(".project-open"),"archive");
+    $("#archive-filter").value="archived";$("#archive-filter").dispatchEvent(new w.Event("change"));
+    press("Restore");$("#recent-panel").close();library();await pause();
+    assert(all(".project-open").length===2,"restore");
+    assert($("#recent-panel").scrollWidth<=$("#recent-panel").clientWidth+1,"overflow");
+    return "projects";
+  }
+  if(name.startsWith("home")){
+    if(!entry){
+      assert(!$("#request").hidden && $("#home").hidden && all("#start-tools button").length===4,"new visitor");
+      if(name==="home-first")return "new visitor";
+      click(".brand");await pause();
+    }
+    assert(!$("#home").hidden && all(".shortcuts button").length===6,"home");
+    if(!entry){
+      assert(!$("#home-projects .project-row")&&$(".empty-projects")&&$("#home-next").hidden&&$(".shortcuts").hidden,"no sample projects or attention prompts");
+      assert(!$("#project-options .project-row"),"no sample shortcuts");
+      click("#load-hospital");await pause();click("#analyze");await pause();click(".brand");await pause();
+      assert(!$("#home-projects .project-row")&&$("#home-next").hidden,"example never becomes personal work");
+      click(".welcome [data-create]");
+      $("#project-name").value="My new shop";$("#project-form").requestSubmit();await pause();
+      assert($("#draft-project").textContent.includes("My new shop"),"new draft");
+      click(".brand");await pause();
+      assert(!$(".water-level")&&!$(".project-metrics")&&$(".shortcuts").hidden,"draft has no invented stats");
+      return "empty dashboard and draft";
+    }
+    assert($("#home-projects .project-row"),"project list");
+    const tank=$(".water-level"),fill=tank.querySelector("i");
+    assert(tank&&all(".project-metrics button").length===2,"live project metrics");
+    const actual=tank.style.getPropertyValue("--level");
+    assert(!tank.getAnimations({subtree:true}).length,"reduced motion");
+    for(const percent of [0,65,100]){
+      tank.style.setProperty("--level",percent+"%");
+      for(const animation of tank.getAnimations({subtree:true}))if(animation.animationName==="fill-level")animation.finish();
+      assert(Math.abs(fill.getBoundingClientRect().height-tank.clientHeight*percent/100)<1.1,"wave height "+percent);
+    }
+    tank.style.setProperty("--level",actual);
+    assert(doc.documentElement.scrollWidth<=w.innerWidth+1,"dashboard fits");
+    click(name==="home-phone"?'[data-theme="dark"]':'[data-theme="light"]');
+    if(name==="home-saved"){
+      const [q,m]=all(".project-metrics strong").map(el=>el.textContent);
+      click(".project-metrics button:last-child");await pause();
+      assert($('[data-open="missing"][aria-pressed="true"] [data-count]').textContent===m,"missing details match");
+      assert($("#clarity").textContent===actual,"readiness matches");
+      click(".brand");await pause();click(".project-metrics button");await pause();
+      assert(!$("#questions-panel").hidden&&$("#open-total").textContent===q,"question count matches");
+      click(".brand");await pause();
+      click("#art-mode");assert(!$(".project-art svg"),"optional 3D art");click("#art-mode");
+      click("#home-projects .change-art");
+      assert(all("#art-options button").length===41,"icon library");
+      click('#art-options button[aria-label="coffee"]');
+      assert($("#home-projects .project-art").dataset.icon==="coffee","selected icon");
+      click("#home-projects .project-row");await pause();
+      $("#draft").dispatchEvent(new w.Event("change"));
+      click(".brand");await pause();
+      assert($("#home-projects .project-art").dataset.icon==="coffee","saved icon");
+      click("#home-projects .change-art");click("#art-reset");
+      assert($("#home-projects .project-art").dataset.icon==="shopping","auto icon");
+      $("#display-name").value="Aditya";
+      $("#display-name").dispatchEvent(new w.Event("input"));
+      assert($("#home-title").textContent.includes("Aditya"),"personal greeting");
+    }
+    if(name==="home-flow"){
+      click("#home-theme");assert(doc.documentElement.classList.contains("dark"),"home theme");
+      const file=new w.DataTransfer();
+      file.items.add(new w.File(["New gym website"],"gym.txt",{type:"text/plain"}));
+      $("#text-file").files=file.files;$("#text-file").dispatchEvent(new w.Event("change"));
+      for(let i=0;i<20&&$("#request").hidden;i++)await pause();
+      assert($("#message").value==="New gym website"&&!$("#request").hidden,"file intake");
+      click(".brand");await pause();
+      click("#home-new");await pause();
+      assert(!$("#request").hidden && !$("#message").value,"new request");
+      click(".brand");await pause();
+      click("[data-panel=rate-panel]");$("#hours").value=20;$("#rate").value=750;
+      $("#rate").dispatchEvent(new w.Event("input",{bubbles:true}));
+      assert($("#total").value.includes("15,000"),"estimate");$("#rate-panel").close();
+      for(const id of ["questions","preview","sync","checks","chat-launch","approval"]){
+        click('[data-action="'+id+'"]');click("#project-options button");await pause();
+        assert(!$("#review").hidden,"review "+id);
+        if(id==="checks"||id==="sync"){assert($("#tool").open,id);$("#tool").close();}
+        if(id==="chat-launch")assert(!$("#chat").hidden,id);
+        if(id==="approval"){
+          assert($("#project-tools").open,"approval desk");
+          click(".preview-client");assert($(".client-preview form")&&!$(".client-preview button.primary:enabled"),"read-only client preview");
+          $(".client-preview").close();$("#project-tools").close();
+        }
+        if(id==="questions"||id==="preview")assert(w.location.hash==="#"+id,id);
+        click(".brand");await pause();
+      }
+    }
+    await pause();
+    assert(doc.documentElement.scrollWidth<=w.innerWidth+1,"home overflow");
+    return "home "+w.innerWidth;
+  }
   const action=label=>all("#wording button").find(b=>b.textContent===label).click();
   const phrase=()=>all("#source-message mark").find(m=>/ASAP|soon/.test(m.textContent));
   if(name.startsWith("guide")){
@@ -295,12 +547,62 @@ async function sceneTest(name,entry){
   return [w.innerWidth,w.innerHeight,cards.length,$("#map-view option")?.textContent,$("#scale").textContent].join(" ");
 }
 const handler=createBriefHandler(),reports=new Map();
+let review;
+const agreements=[];
 const server=createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
+  if(url.pathname==="/fixture-answer"&&req.method==="POST"&&review){
+    review.replies=["May 5 2030"];res.end("ok");return;
+  }
   const scene=url.searchParams.get("scene");
+  if(req.headers.referer?.includes("fixture=account")){
+    const reply=value=>{res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value));};
+    if(url.pathname==="/api/account")return reply({url:"http://"+req.headers.host,key:"fixture"});
+    if(url.pathname==="/auth/v1/settings")return reply({external:{google:false,email:true}});
+    if(url.pathname==="/auth/v1/otp")return reply({});
+    if(url.pathname==="/auth/v1/signup")return reply({id:"user"});
+    if(url.pathname==="/rest/v1/briefready_agreements")return reply(agreements.filter(a=>"eq."+a.project_id===url.searchParams.get("project_id")));
+    if(url.pathname.startsWith("/rest/v1/rpc/briefready_")&&url.pathname.endsWith("_agreement")){
+      let raw="";req.on("data",b=>raw+=b);req.on("end",()=>{
+        const data=JSON.parse(raw);
+        if(data.project){
+          if(req.headers.authorization!=="Bearer test"||!data.expected)return reply(null);
+          const row={project_id:data.project,token:crypto.randomUUID(),id:crypto.randomUUID(),version:agreements.length+1,
+            created_at:new Date().toISOString(),brief:data.draft_text,title:data.title_text,items:data.work,status:"pending",expires_at:"2099-01-01"};
+          agreements.unshift(row);return reply(row.id);
+        }
+        if(req.headers.authorization)return reply(null);
+        const row=agreements.find(a=>a.token===data.link&&a.status==="pending");
+        if(!row)return reply(null);
+        if(data.choices)Object.assign(row,{decisions:data.choices,signer:data.client_name,feedback:data.note,submitted_at:new Date().toISOString(),status:data.consent?"approved":"changes"});
+        reply(row);
+      });return;
+    }
+    if(url.pathname==="/rest/v1/briefready_reviews"){
+      if(req.headers.authorization!=="Bearer test")return reply(null);
+      if(req.method==="POST"){
+        let raw="";req.on("data",buf=>raw+=buf);req.on("end",()=>{
+          const input=JSON.parse(raw);
+          if(Object.keys(input).sort().join()!=="project_id,questions")return reply(null);
+          review={...input,token:"12345678-1111-1111-1111-123456789abc",expires_at:"2099-01-01"};
+          reply(null);
+        });return;
+      }
+      reply(review?[review]:[]);
+      return;
+    }
+    if(url.pathname==="/rest/v1/rpc/briefready_review")return reply(["When is launch?"]);
+    if(url.pathname==="/auth/v1/verify"||url.pathname==="/auth/v1/token")return reply({access_token:"test",refresh_token:"test",expires_in:3600,user:{email:"sample@example.com",id:"user"}});
+    if(url.pathname==="/rest/v1/briefready_projects"){
+      if(req.headers.authorization!=="Bearer test")return reply(null);
+      if(req.method==="GET")return reply([]);
+      let raw="";req.on("data",buf=>raw+=buf);req.on("end",()=>reply([{id:JSON.parse(raw).document.id,revision:Number(url.searchParams.get("revision")?.slice(3)||0)+1}]));
+      return;
+    }
+  }
   if(url.pathname==="/result"){reports.set(scene,url.searchParams.get("result"));res.end("ok");return;}
   if(url.pathname!=="/test"||!scenes.includes(scene))return handler(req,res);
-  const entry=["large","restaurant","tablet","commerce","shared","sparse","excluded","exercise"].includes(scene)?fixture(scene):null;
+  const entry=["agreement","cloud","home-saved","home-flow","home-phone","large","restaurant","tablet","commerce","shared","sparse","excluded","exercise"].includes(scene)?fixture(scene):null;
   res.setHeader("Content-Type","text/html; charset=utf-8");
   res.end(`<!doctype html><style>body,html{margin:0;height:100%}</style><body><script>
     const report=r=>fetch("/result?scene=${scene}&result="+encodeURIComponent(r));
@@ -318,7 +620,7 @@ async function run(){
     if(!scenes.includes(scene))throw Error("unknown scene");
     const profile=await mkdtemp(join(tmpdir(),"briefready-map-"));
     try{
-      const size=["mobile","phone","guide-phone"].includes(scene)?"408,940":scene==="tablet"?"786,1120":scene==="restaurant"?"1298,896":"1458,996";
+      const size=["projects-phone","home-phone","mobile","phone","guide-phone"].includes(scene)?"408,940":scene==="tablet"?"786,1120":scene==="restaurant"?"1298,896":"1458,996";
       await promisify(execFile)(process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",
         ["--headless","--no-first-run","--disable-background-networking","--force-prefers-reduced-motion","--hide-scrollbars",
         "--user-data-dir="+profile,"--window-size="+size,"--virtual-time-budget=6000","--screenshot="+join(out,scene+".png"),

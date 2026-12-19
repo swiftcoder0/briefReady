@@ -43,6 +43,30 @@ test("calendar updates preserve identity, alarm and escape user input",()=>{
 test("assistant rejects unexpected tasks",async()=>{
   await assert.rejects(assist({task:"__proto__",project:"x",input:"y"}),/Invalid/);
 });
+test("ScopeGuard retries malformed or unsupported evidence on a second model",async t=>{
+  const old=process.env.GEMINI_API_KEY;process.env.GEMINI_API_KEY="fixture";
+  t.after(()=>{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;});
+  for(const first of ["{",JSON.stringify({answer:"",question:"",items:[{kind:"Addition",text:"Payments",quote:"invented"}]})]){
+    const urls=[];
+    const result=await assist({task:"changes",project:"A form",input:"Add login"},async url=>{
+      urls.push(url);
+      const text=urls.length===1?first:JSON.stringify({answer:"New access",question:"",items:[{kind:"Addition",text:"Login",quote:"Add login"}]});
+      return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text}]}}]});
+    });
+    assert.equal(new Set(urls).size,2);assert.equal(result.items[0].quote,"Add login");
+  }
+});
+test("ScopeCheck rejects invented alerts, time limits and additional requirements",async t=>{
+  const old=process.env.GEMINI_API_KEY;process.env.GEMINI_API_KEY="fixture";
+  t.after(()=>{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;});
+  const input="Appointment request form";
+  const text=JSON.stringify({answer:"Send email",question:"",items:[
+    {kind:"Criterion",quote:input,text:input+" emails staff within 30 seconds."},
+    {kind:"Addition",quote:input,text:"Collect phone numbers."}]});
+  const result=await assist({task:"criteria",project:input,input},async()=>Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text}]}}]}));
+  assert.equal(result.items.length,1);assert.equal(result.items[0].quote,input);
+  assert.doesNotMatch(JSON.stringify(result),/email|30 seconds|phone numbers/i);
+});
 test("change proposals require literal client wording",async t=>{
   const old=process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY="test";

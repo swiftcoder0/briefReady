@@ -6,12 +6,91 @@ import {verifyAnalysis, applyDomainRules, createBriefServer} from "../server.mjs
 import {allQuestions, readinessWithAnswers, maskPII, composeBrief,validEntry} from "../shared.mjs";
 
 const metrics={claims:0,backed:0,negated:0,vague:0,leaked:0};
+test("Photography checklist survives missing model items, excluded billing and vague design",()=>{
+  const text="Hi, I run a wedding photography studio. I need a website with a portfolio, pricing packages and an enquiry form. I will provide all the photos and text. My budget is INR 45000. Please launch by 15 March 2027. Make it feel premium. No online payments.";
+  const a=applyDomainRules(verifyAnalysis({...payload(),findings:[finding("I will provide all the photos and text")],
+    questions:[{label:"Payments",prompt:"How should clients settle their invoices?",context:""}]},text),text);
+  assert.deepEqual(a.pages.map(p=>p.quote),["portfolio","pricing packages","enquiry form"]);
+  assert.ok(a.pages.every(p=>p.kind==="requested"));
+  assert.deepEqual(a.findings.filter(f=>f.kind==="confirmed").map(f=>f.quote),a.pages.map(p=>p.quote));
+  assert.ok(a.questions.some(q=>q.prompt.includes("premium")));
+  assert.ok(!allQuestions(a).some(q=>q.prompt.includes("invoices")));
+  assert.equal(a.readinessBreakdown.percentage,65);
+  assert.match(composeBrief(a,[],[]),/65% weighted/);
+});
+test("Request-based appointments earn half workflow points while ASAP earns none",()=>{
+  const text="I need a website for my dog grooming salon. Show our services and prices, let customers request an appointment and include a map. Make it modern and launch ASAP.";
+  const a=applyDomainRules(verifyAnalysis(payload(),text),text);
+  const b=a.readinessBreakdown;
+  assert.equal(b.percentage,50);
+  assert.equal(b.categories.find(c=>c.ids.includes("booking")).earned,10);
+  assert.equal(b.categories.find(c=>c.ids.includes("deadline")).earned,0);
+  assert.ok(a.questions.some(q=>q.prompt.includes("modern")));
+  assert.ok(!a.missing.some(m=>["pages","browsers"].includes(m.id)));
+  const replies=allQuestions(a).map(q=>q.id==="booking"?{...q,resolution:"verified",text:"Staff will confirm by email."}:null);
+  assert.equal(readinessWithAnswers(a,replies).percentage,60);
+  assert.equal(readinessWithAnswers(a,[]).percentage,50);
+});
+test("Optional or excluded forms and pages add no points",()=>{
+  const text="I need a website. No portfolio. Maybe add a contact form later. No map.";
+  const a=applyDomainRules(verifyAnalysis(payload(),text),text);
+  assert.equal(a.readinessBreakdown.percentage,0);
+  assert.equal(a.pages.length,0);
+  assert.ok(!a.readinessBreakdown.decisions.some(d=>d.id==="form"));
+});
 function payload(){
   return {iconKey:"general",title:"Client project",summary:"Requirements",industry:"General",projectType:"Website",
     pages:[],deadline:{status:"not_provided",quote:"",prompt:""},findings:[],questions:[],
     suggestions:[{label:"Optional notification system",description:"Discuss notifications"}],technicalDecisions:[]};
 }
 function finding(quote,kind="confirmed"){return {label:quote,quote,kind};}
+test("Coordinated exclusions retain both subjects and the exact source range",()=>{
+  for(const clause of ["No delivery or online payments","No delivery and online payments","Without delivery, card payments or login"]){
+    const source="A seasonal menu. "+clause+".";
+    const result=verifyAnalysis({...payload(),findings:[finding("delivery","excluded"),finding("payments")]},source);
+    assert.deepEqual(result.findings.map(f=>[f.kind,f.quote]),[["excluded",clause]]);
+    const [f]=result.findings;assert.equal(source.slice(f.start,f.end),clause);
+  }
+});
+test("Payment-specific exclusions preserve COD without approving alternatives",()=>{
+  for(const quote of ["No card payments","No online payments"]){
+    const request="Online shop with checkout and cash on delivery. "+quote+".";
+    for(const kind of ["unclear","confirmed"]){
+      const result=verifyAnalysis({...payload(),findings:[finding("cash on delivery",kind),finding(quote,"excluded")]},request);
+      assert(result.findings.some(f=>f.kind==="confirmed"&&f.quote==="cash on delivery"));
+      assert.equal(result.verificationReport.conflicts.length,0);
+    }
+  }
+  for(const request of ["No cash on delivery.","Maybe add COD later.","Offer COD or UPI?"]){
+    assert(!verifyAnalysis(payload(),request).findings.some(f=>f.kind==="confirmed"));
+  }
+});
+test("Restaurant readiness does not depend on AI labels, pages, quote selection or industry",()=>{
+  const source="Build a restaurant website with a seasonal menu and table reservations. No delivery or online payments. Launch on 20 May 2028.";
+  const variants=[payload(),{...payload(),industry:"Food store",findings:[finding("menu","unclear")],
+    pages:[{name:"Menu",kind:"requested",quote:"seasonal menu",detail:"Menu"}],deadline:{status:"unclear",quote:"May",prompt:"When?"}}];
+  const [a,b]=variants.map(p=>applyDomainRules(verifyAnalysis(p,source),source,"","Website"));
+  assert.deepEqual(a.readinessBreakdown,b.readinessBreakdown);
+  assert.equal(a.readinessBreakdown.percentage,50);
+  assert.equal(b.pages[0].kind,"requested");
+  assert.equal(a.deadline.status,"clear");
+});
+test("Uncertain dates never become a settled deadline",()=>{
+  for(const quote of ["Launch maybe on 20 May 2028","Launch on 31 February 2028","Launch on 20 May 2028 or 25 May 2028","Launch ASAP"]){
+    assert.equal(verifyAnalysis({...payload(),deadline:{status:"clear",quote,prompt:""}},quote).deadline.status,"unclear");
+  }
+});
+test("Checkout survives model omissions and mobile features count separately from platform",()=>{
+  const request="We need an online shop with product filters, checkout and cash on delivery. No card payments.";
+  const a=verifyAnalysis({...payload(),findings:[finding("No card payments","excluded")]},request);
+  assert.deepEqual(a.findings.filter(f=>f.kind==="confirmed").map(f=>f.quote),["product filters","checkout","cash on delivery"]);
+  const text="Our runners need a mobile app for tracking workouts and viewing progress charts. Deliver ASAP.";
+  const app=applyDomainRules(verifyAnalysis(payload(),text),text,"","Mobile app");
+  const status=id=>app.readinessBreakdown.decisions.find(d=>d.id===id).status;
+  assert.equal(status("features"),"settled");
+  assert.equal(status("platform"),"missing");
+  assert.equal(status("deadline"),"unclear");
+});
 async function httpCase(name){
   process.env.GEMINI_API_KEY="fixture-only";
   delete process.env.GEMINI_MODEL;
@@ -81,14 +160,14 @@ test("website decisions distinguish requested work, proposed pages and client re
   const analysis = applyDomainRules(verifyAnalysis(input, request), request);
   const base = analysis.readinessBreakdown;
   assert.equal(base.totalCount, 7);
-  assert.equal(base.percentage, 14);
+  assert.equal(base.percentage, 31); // 25 of 80 applicable points
   const statuses = Object.fromEntries(base.decisions.map(item => [item.id, item.status]));
   assert.deepEqual(statuses, {features:"settled", pages:"missing", deadline:"unclear",
     budget:"missing", content:"missing", hosting:"missing", acceptance:"missing"});
   const answers = analysis.questions.map(q => q.id === "deadline" ? {...q,text:"June 1, 2027",resolution:"verified"} : null);
-  assert.equal(readinessWithAnswers(analysis, answers).percentage, 29);
-  assert.match(composeBrief(analysis, answers, []), /29%/);
-  assert.equal(readinessWithAnswers(analysis, []).percentage, 14);
+  assert.equal(readinessWithAnswers(analysis, answers).percentage, 44);
+  assert.match(composeBrief(analysis, answers, []), /44%/);
+  assert.equal(readinessWithAnswers(analysis, []).percentage, 31);
   const pageReplies = analysis.questions.map(q => q.id === "pages" ? {...q,text:"One page with a trainer section",resolution:"verified"} : null);
   const brief = composeBrief(analysis, pageReplies, []);
   assert.match(brief, /Client reply — One page with a trainer section/);
@@ -117,7 +196,7 @@ test("blockers precede tailored questions and long lists stay in Scope", () => {
   assert.equal(a.questions.length,7);
   assert.equal(a.questions.filter(q=>q.priority==="high").length,5);
   assert(!a.questions.some(q=>/certificate|browser|assessment/i.test(q.prompt)));
-  assert.equal(a.readinessBreakdown.totalCount,7);
+  assert.equal(a.readinessBreakdown.totalCount,8); // includes the lead form workflow
   assert.equal(a.readinessBreakdown.decisions.find(d=>d.id==="pages").status,"settled");
   assert.equal(a.pages.filter(p=>p.kind==="requested").length,4);
   const answers = allQuestions(a).map(q=>q.id==="hosting" ? {...q,text:"Client hosts it",resolution:"verified"} : null);

@@ -67,7 +67,9 @@ Switch between **Mind Map** and **Dependency Tree**. Search, collapse branches o
 
 In this demo, **appointment booking is confirmed and three related decisions are open**. The map keeps both facts visible. A link alone never settles a decision.
 
-**Readiness** is the percentage of applicable tracked decisions that are settled, rounded to the nearest whole number. Here, 1 of 12 rounds to 8%. Open **Breakdown** to inspect the count. Extra map nodes and follow-up questions don't increase it.
+**Readiness** measures how much of the brief is settled. Open **Breakdown** for the points behind the percentage. Core requirements carry 25 points, workflows 20, pages and deliverables 15, budget 10, deadline 10, technical requirements 10, content ownership 5 and acceptance criteria 5.
+
+Only applicable categories enter the denominator. Each tracked decision gets an equal share within its category. Settled decisions earn full credit, supported partial details earn half and vague or missing details earn zero. Replies must be verified and confirmed to settle a decision. The app rounds the final percentage once. Extra map nodes and follow-up questions have no weight.
 
 ### 💬 Work through a project
 
@@ -136,15 +138,37 @@ ScopeChat and AI-assisted reply verification require Gemini. Simple replies can 
 
 - **Keys** belong in the ignored `.env` file or your host's secret settings. Never put a provider key in browser code or commit it.
 - **Live analysis** sends text to an external provider. Masking replaces detected emails, phone numbers, links and UPI handles with placeholders. Names, addresses and sensitive free text can remain. Review the text before sending.
-- **Recent briefs** stores up to ten projects in this browser's `localStorage`, including chat history, versions, milestones and invited addresses. Export important briefs before clearing site data. Delete projects on shared devices.
-- **Public deployments** have no built-in sign-in. Anyone with access can consume your provider quota. Add access controls and usage limits appropriate to your deployment.
+- **Guest projects** use this browser’s `localStorage` until you delete them or clear site data. Storage is limited by your browser. Export important briefs first.
+- **Public deployments** still support guest analysis. Account sign-in controls cloud project access. Anyone with access to the public AI endpoints can consume provider quota.
+
+## My projects and optional cloud accounts
+
+Open **My projects → New project** to name a project, add a client and choose its type before analysis. Search by client, title or requirement. Archive to move work out of the active list. Restore or permanently delete it from Archived. Named projects keep separate records even for identical requests. The initial draft saves project details. Analyse to save the message and results.
+
+Existing guest records receive IDs locally. A new analysis with changed source text is a separate record. **Project history** shows original evidence, question activity, replies and private notes. Search the timeline or use My projects to find a note across projects. Planning dates are separate from verified client commitments. Use **Calendar & reminders** to review the time and export an event.
+
+1. Create a dedicated Supabase project. Apply [the owner-only schema](supabase/migrations/202612190001_projects.sql), [ScopeMatch questions](supabase/migrations/202612190002_reviews.sql) and [client agreements](supabase/migrations/202612190003_agreements.sql) in order, once each. Keep row-level security enabled. Expose the public schema to the Data API. Keep briefready_private unexposed.
+2. Add `SUPABASE_URL=https://YOURPROJECT.supabase.co` and `SUPABASE_PUBLISHABLE_KEY=sb_publishable_...` to the local ignored .env and any deployment environment. Restart the server. GET /api/account exposes only this public pair. Never use a secret or service role key.
+3. Enable email sign-in and signups. Allow `http://127.0.0.1:3000/?br-login=email` and the equivalent URL for each deployed origin. Open the latest magic link in the same browser profile that requested it. For a [one-time email code](https://supabase.com/docs/guides/auth/auth-email-passwordless), include `{{ .Token }}` in the Magic Link template.
+4. For [Google login](https://supabase.com/docs/guides/auth/social-login/auth-google), enable Google in Supabase and register its callback URL with Google. Allow the exact BriefReady return URL `http://127.0.0.1:3000/?br-login=1` and the equivalent HTTPS URL for each production domain in Supabase.
+5. Sign in, then use **My projects → Import from this browser** to explicitly copy selected local projects, including chat, versions, replies and reminders. The originals remain on this device. Sessions use tab-scoped storage. Sign out on shared devices.
+
+Signed-in accounts load projects when the app opens. Saves check the revision before writing. A stale edit stops synchronization. Export unsaved edits before reloading the latest version. A live deployment should test two separate accounts, cross-account denial, a second device and simultaneous edits. The local browser fixture simulates email and storage responses.
+
+**Sign in → Create account** accepts a Gmail address or another email address and a separate BriefReady password. Supabase handles passwords and email confirmation. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before opening signups to the public. The Google button appears only when the Google provider is enabled. **Try demo workspace** loads two examples in session storage and never imports or uploads guest projects. Leave demo to clear it. Live AI actions can still contact the configured AI provider.
+
+**Questions → ScopeMatch** lets an owner share up to seven selected questions. Anyone holding the link can see those questions and submit once within seven days. Share privately and remove personal details before creating a link. Use **Refresh replies → Review this reply → Check reply** before confirming. A link does not verify a respondent’s identity. Revoking a link removes its review record. Replies already saved in project history remain. Localhost links work on the same machine only.
+
+**Brief → ScopeMatch · Client approval** shares a fixed version of a signed-in owner's cloud brief. Review the entire preview, including source quotes, and remove private details before sharing. The checklist uses `- [ ] Item` lines under `## Deliverables and requirements`. Send the seven-day link privately. Anyone with it can respond once under a self-reported name. The client can request changes with a reason or accept every item and explicitly approve the brief.
+
+Refresh the agreement history to see the result. After a change request, edit the draft and issue a new version. Both sides can download the text record. **Use in ScopeGuard** sets the approved version as the baseline while preserving the current draft. Download records before deleting a project, which deletes its agreements too.
 
 <details>
 <summary><strong>Optional Google Calendar setup</strong></summary>
 
 Open Brief → Calendar & reminders. Confirm a local date and preview the milestone. Save locally or export an .ics file with a stable UID. A Google draft link creates an independent event. To support linked events, enable Google Calendar API, configure consent and create a Google OAuth web client with the exact app origins (including the local port). Set `GOOGLE_CALENDAR_CLIENT_ID` on the server and restart. Only the public web ID is exposed by GET /api/calendar. Never supply a client secret here.
 
-Connect Google Calendar and explicitly create the event. Google access tokens are held in browser memory. ScopeSync requests calendar.events.owned and writes to the primary calendar. Select the saved milestone in Changes, choose its new time and opt in to updating Google on approval. Otherwise the update stays local until explicitly synced. Updates use the prior ETag to avoid overwriting external changes. There is no background worker or incoming sync. If Google rejects an update, review the remote event before retrying. Milestones, invited addresses, approved versions and chat history are stored locally with the ten recent projects. Clear unneeded projects on shared devices.
+Connect Google Calendar and explicitly create the event. Google access tokens are held in browser memory. ScopeSync requests calendar.events.owned and writes to the primary calendar. Select the saved milestone in Changes, choose its new time and opt in to updating Google on approval. Otherwise the update stays local until explicitly synced. Updates use the prior ETag to avoid overwriting external changes. There is no background worker or incoming sync. If Google rejects an update, review the remote event before retrying. Milestones, invited addresses, approved versions and chat history are stored with the project. Clear unneeded projects on shared devices.
 
 See [Google browser consent](https://developers.google.com/identity/oauth2/web/guides/use-token-model) and [Google Calendar events](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert).
 
@@ -204,7 +228,7 @@ node --check shared.mjs
 npm test
 ```
 
-**Verified on Node 22.17.1** · 159 passed · 0 failed · 0 skipped
+**Phase 2 checks** · Run `node --test tests/*.test.mjs` for the current repository suite.
 
 | Improvement | Result on deterministic fixtures |
 | --- | --- |
